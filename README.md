@@ -4,7 +4,7 @@ A local, single-user workspace for named items. Enter course names one after ano
 
 ## Explore a sample workspace
 
-Seven tasks, four views. Click the festival board to see which team owns each task, or open the list and gallery below. All names and tasks are fictional.
+Seven tasks, four views. Click the festival board to see which team owns each task, or open the list and gallery below.
 
 [![Lantern Festival board with two tasks to do, two in progress and three done. Click for the table.](docs/demo/board.png)](docs/demo/table.png)
 
