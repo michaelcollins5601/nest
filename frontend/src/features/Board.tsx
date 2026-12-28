@@ -1,4 +1,3 @@
-import { EditItemButton } from './ItemMenu'
 import { useEffect, useRef, useState } from 'react'
 import {
   DndContext,
@@ -335,7 +334,6 @@ function Card({
       >
         <CardText item={item} />
       </button>
-      <EditItemButton item={item} />
       <button
         className="icon board-move"
         onClick={onMove}

@@ -9,7 +9,6 @@ import {
   CornerDownRight,
   CornerUpLeft,
   Trash2,
-  Pencil,
 } from 'lucide-react'
 import { useNest, type Item, type ID, type Field } from '../shared'
 import './editor.css'
@@ -97,22 +96,6 @@ function FieldControl({
       value={String(value ?? '')}
       onChange={(e) => change(e.target.value || null)}
     />
-  )
-}
-
-export function EditItemButton({ item }: { item: Item }) {
-  const { menu, t } = useNest()
-  const label = t('עריכת ', 'Edit ') + item.name
-  return (
-    <button
-      type="button"
-      className="icon edit-item more"
-      aria-label={label}
-      title={label}
-      onClick={() => menu(item)}
-    >
-      <Pencil size={15} />
-    </button>
   )
 }
 

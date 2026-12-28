@@ -2,7 +2,6 @@ import { Many, LinkValue } from './RichValue'
 import { Tags, Link2, Network } from 'lucide-react'
 import DatePicker from './DatePicker'
 import { shade } from '../shared'
-import { EditItemButton } from './ItemMenu'
 import { useState, type KeyboardEvent } from 'react'
 import {
   ArchiveRestore,
@@ -92,39 +91,36 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
     if (!field && draft === undefined) {
       const count = childrenOf(item.id).length
       return (
-        <>
-          <button
-            type="button"
-            className="item-link"
-            id={'table-' + item.id}
-            onClick={() => open(item.id)}
-            data-id={item.id}
-            onKeyDown={(ev) => {
-              if (ev.key === 'F2') {
-                ev.preventDefault()
-                setDraft(item.name)
-              }
-            }}
-          >
-            {item.icon ? (
-              <bdi className="custom-symbol" aria-hidden="true">
-                {item.icon}
+        <button
+          type="button"
+          className="item-link"
+          id={'table-' + item.id}
+          onClick={() => open(item.id)}
+          data-id={item.id}
+          onKeyDown={(ev) => {
+            if (ev.key === 'F2') {
+              ev.preventDefault()
+              setDraft(item.name)
+            }
+          }}
+        >
+          {item.icon ? (
+            <bdi className="custom-symbol" aria-hidden="true">
+              {item.icon}
+            </bdi>
+          ) : (
+            <FileText size={16} />
+          )}
+          <span className="name-copy">
+            <bdi>{item.name}</bdi>
+            {item.note && (
+              <bdi className="note-line" aria-hidden="true">
+                {item.note}
               </bdi>
-            ) : (
-              <FileText size={16} />
             )}
-            <span className="name-copy">
-              <bdi>{item.name}</bdi>
-              {item.note && (
-                <bdi className="note-line" aria-hidden="true">
-                  {item.note}
-                </bdi>
-              )}
-            </span>
-            {count > 0 && <small>{count}</small>}
-          </button>
-          <EditItemButton item={item} />
-        </>
+          </span>
+          {count > 0 && <small>{count}</small>}
+        </button>
       )
     }
     if (field?.kind === 'multi' || field?.kind === 'relation')
@@ -329,7 +325,7 @@ export default function Table() {
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id}>
+              <tr data-item={item.id} key={item.id}>
                 <Cell item={item} />
                 {fields.map((field) => (
                   <Cell key={field.id} item={item} field={field} />

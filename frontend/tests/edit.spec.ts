@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('Pencil edits a single item across the tree, table, board and sidebar', async ({
+test('Right-click edits a single item across the tree, table, board and sidebar', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
@@ -10,12 +10,12 @@ test('Pencil edits a single item across the tree, table, board and sidebar', asy
   const dialog = page.locator('dialog:visible')
   const name = dialog.getByLabel('Name', { exact: true })
   const save = dialog.getByRole('button', { name: 'Save', exact: true })
-  await line.fill('Pencil test')
+  await line.fill('Context test')
   await line.press('Enter')
-  await main.getByText('Pencil test', { exact: true }).click()
+  await main.getByText('Context test', { exact: true }).click()
   await line.fill('Original')
   await line.press('Enter')
-  await main.locator('.surface .edit-item').click()
+  await main.locator('.tree-name').click({ button: 'right' })
   await name.fill('רשימה xv6')
   await dialog.getByLabel('Notes', { exact: true }).fill('First draft')
   await dialog.getByLabel('Icon', { exact: true }).fill('📚')
@@ -27,14 +27,14 @@ test('Pencil edits a single item across the tree, table, board and sidebar', asy
   await dialog.getByLabel('Field name').fill('Points')
   await dialog.getByLabel('Field type').selectOption('number')
   await save.click()
-  await main.locator('.surface .edit-item').click()
+  await main.locator('.item-link').click({ button: 'right' })
   await expect(name).toHaveValue('רשימה xv6')
   await name.fill('Scored')
   await dialog.getByLabel('Points').fill('0')
   await save.click()
   await expect(main.getByLabel('Points · Scored')).toHaveValue('0')
   await page.locator('[data-view="board"]').click()
-  await main.locator('.board-card .edit-item').click()
+  await main.locator('.board-open').click({ button: 'right' })
   await name.fill('Final name')
   await dialog.getByLabel('Notes', { exact: true }).fill('Reviewed')
   await dialog
@@ -48,13 +48,13 @@ test('Pencil edits a single item across the tree, table, board and sidebar', asy
   await expect(main.locator('.board-card .note-line')).toHaveText('Reviewed')
   const branch = page
     .locator('aside .tree-row')
-    .filter({ hasText: 'Pencil test' })
+    .filter({ hasText: 'Context test' })
   await branch.locator('button[aria-expanded=false]').click()
   await page
     .locator('aside .tree-row')
     .filter({ hasText: 'Final name' })
-    .locator('.edit-item')
-    .click()
+    .locator('.tree-name')
+    .click({ button: 'right' })
   await expect(name).toHaveValue('Final name')
   await expect(dialog.getByLabel('Points')).toHaveValue('0')
   await name.fill('Discarded')
@@ -73,7 +73,9 @@ test('Emoji picker saves and clears the same icon across views and search', asyn
   const switchTo = (view: string) =>
     page.locator('[data-view="' + view + '"]').click()
   const save = dialog.getByRole('button', { name: 'Save', exact: true })
-  const edit = main.locator('.surface .edit-item')
+  const edit = main.locator(
+    '.surface .tree-name,.surface .gallery-heading button',
+  )
   const icon = dialog.getByLabel('Icon', { exact: true })
   await switchTo('list')
   await line.fill('Icon collection')
@@ -81,7 +83,7 @@ test('Emoji picker saves and clears the same icon across views and search', asyn
   await main.getByText('Icon collection', { exact: true }).click()
   await line.fill('Icon sample')
   await line.press('Enter')
-  await edit.click()
+  await edit.click({ button: 'right' })
   await icon.click()
   await dialog.getByRole('button', { name: '🚀' }).click()
   await expect(icon).toHaveValue('🚀')
@@ -101,7 +103,7 @@ test('Emoji picker saves and clears the same icon across views and search', asyn
   await dialog.getByLabel('Search by name').fill('Icon sample')
   await expect(dialog.locator('.result')).toContainText('🚀')
   await page.keyboard.press('Escape')
-  await edit.click()
+  await edit.click({ button: 'right' })
   await icon.click()
   await dialog.getByRole('button', { name: 'Clear icon' }).click()
   await expect(icon).toHaveValue('')

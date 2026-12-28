@@ -62,7 +62,7 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
     '1',
   )
   await expect(cards.last().getByRole('progressbar')).toHaveCount(0)
-  await cards.first().locator('.edit-item').click()
+  await cards.first().click({ button: 'right', position: { x: 5, y: 5 } })
   await modal.getByLabel('Name', { exact: true }).fill('Networks')
   const homepage = modal.getByLabel('Homepage')
   await homepage.fill('javascript:alert(1)')
@@ -110,7 +110,7 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
   await expect(back).toBeEnabled()
   await view('gallery')
   await expect(cards.last().locator('.many-chip')).toContainText('Networks')
-  await cards.last().locator('.edit-item').click()
+  await cards.last().click({ button: 'right', position: { x: 5, y: 5 } })
   await modal.getByRole('button', { name: 'Move to trash' }).click()
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText('Discrete math · Inactive')

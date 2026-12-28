@@ -58,7 +58,7 @@ test('Live week, saved filters, source edits and clearing a deadline', async ({
   await rows.getByText('Release').click()
   await expect(page.locator('h1')).toHaveText('Release')
   await page.goBack()
-  await rows.locator('.edit-item').click()
+  await rows.click({ button: 'right', position: { x: 5, y: 5 } })
   await page.locator('dialog .date-trigger').click()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()

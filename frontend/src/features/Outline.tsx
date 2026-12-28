@@ -1,4 +1,3 @@
-import { EditItemButton } from './ItemMenu'
 import { useState, useRef, type DragEvent, type KeyboardEvent } from 'react'
 import {
   ChevronDown,
@@ -134,6 +133,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
               (rail && x.id === parent ? 'selected ' : '') +
               (target.startsWith(x.id) ? target.slice(x.id.length) : '')
             }
+            data-item={x.id}
             data-depth={depth}
             key={x.id}
             style={{
@@ -233,7 +233,6 @@ export function Outline({ rail = false }: { rail?: boolean }) {
               </button>
             )}
             {!rail && !!count && <small>{count}</small>}
-            {edit !== x.id && <EditItemButton item={x} />}
           </div>
         )
       })}

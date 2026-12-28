@@ -53,7 +53,10 @@ test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
   await page.locator('main').getByText('Systems', { exact: true }).click()
   await page.goBack()
   await expect(page.locator('h1')).toHaveText('University')
-  await page.locator('main [data-depth="0"] .more').last().click()
+  await page
+    .locator('main [data-depth="0"] .tree-name')
+    .last()
+    .click({ button: 'right' })
   await page.getByRole('button', { name: 'Move to trash' }).click()
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
   await page.getByRole('button', { name: 'Restore', exact: true }).click()

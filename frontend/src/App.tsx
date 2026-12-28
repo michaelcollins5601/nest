@@ -1,4 +1,4 @@
-import ItemMenu, { EditItemButton } from './features/ItemMenu'
+import ItemMenu from './features/ItemMenu'
 import SearchPanel from './features/Search'
 import {
   useState,
@@ -300,6 +300,19 @@ export default function App() {
   )
   const menu = (item: Item) => show({ item }),
     editField = (field?: Field) => show({ field })
+  function editFromContext(event: React.SyntheticEvent) {
+    const el = event.target
+    if (
+      !(el instanceof Element) ||
+      el.closest('input, textarea, select, a, [contenteditable]')
+    )
+      return
+    const id = el.closest<HTMLElement>('[data-item]')?.dataset.item
+    const item = id && index.get(id)
+    if (!item) return
+    event.preventDefault()
+    menu(item)
+  }
   const trash = state.items.filter((x) => x.trashed_at)
   const Next = he ? ChevronLeft : ChevronRight
   const tabs = (
@@ -349,7 +362,14 @@ export default function App() {
         editField,
       }}
     >
-      <div className="shell">
+      <div
+        className="shell"
+        onContextMenu={editFromContext}
+        onKeyDown={(e) => {
+          if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))
+            editFromContext(e)
+        }}
+      >
         {rail && (
           <>
             <button
@@ -483,14 +503,13 @@ export default function App() {
                 <span className="emblem">
                   {current?.icon || (current ? <Folder /> : <Layers />)}
                 </span>
-                <h1 dir="auto">
+                <h1 data-item={current?.id} dir="auto">
                   {current ? (
                     <button onClick={() => menu(current)}>{title}</button>
                   ) : (
                     title
                   )}
                 </h1>
-                {current && <EditItemButton item={current} />}
                 <button
                   className="btn primary new"
                   data-testid="new"

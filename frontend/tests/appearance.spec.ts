@@ -109,7 +109,7 @@ test('Themed field menus and calendar in cells and editor', async ({
   await expect(trigger).toContainText('15/')
   await page.reload()
   await expect(trigger).toContainText('15/')
-  await page.locator('tbody .edit-item').click()
+  await page.locator('tbody .item-link').press('Shift+F10')
   await page.locator('.modal .date-trigger').click()
   await calendar.getByText('Clear', { exact: true }).click()
   await page.locator('.modal').getByText('Save', { exact: true }).click()

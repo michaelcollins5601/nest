@@ -85,40 +85,7 @@
   flex-shrink: 0;
   vertical-align: middle;
 }
-.board-card .edit-item {
-  position: absolute;
-  top: 5px;
-  inset-inline-end: 37px;
-}
-.board-card button.board-open {
-  padding-inline-end: 72px;
-}
-.board-card button.board-open:has(.board-tag) {
-  padding-inline-end: 15px;
-}
-.board-open .board-tag {
-  max-width: calc(100% - 57px);
-}
-.edit-item:hover {
-  color: var(--accent);
-}
 @media (max-width: 599px), (pointer: coarse) {
-  .board-card .edit-item {
-    inset-inline-end: 49px;
-  }
-  .board-card button.board-open {
-    padding-inline-end: 96px;
-  }
-  .board-open .board-tag {
-    max-width: calc(100% - 81px);
-  }
-  .navtree .tree-name svg {
-    display: none;
-  }
-  .tree-row .edit-item {
-    min-width: 44px;
-    min-height: 44px;
-  }
   .tree-row .tree-name {
     gap: 5px;
   }

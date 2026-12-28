@@ -16,7 +16,6 @@ import {
   type Preset,
   type Smart,
 } from '../shared'
-import { EditItemButton } from './ItemMenu'
 import './smart.css'
 
 const presets = ['today', 'week', 'waiting', 'urgent'] as const
@@ -438,7 +437,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             const x = items.get(id)
             if (!x) return null
             return (
-              <div className="smart-row" key={id}>
+              <div className="smart-row" data-item={id} key={id}>
                 <button onClick={() => open(id)}>
                   <bdi>
                     {x.icon} {x.name}
@@ -453,7 +452,6 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
                     })}
                   </time>
                 )}
-                <EditItemButton item={x} />
               </div>
             )
           })}

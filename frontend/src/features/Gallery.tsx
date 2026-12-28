@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { FileText, Folder, Plus, SlidersHorizontal } from 'lucide-react'
 import { useNest } from '../shared'
 import { RichValue } from './RichValue'
-import { EditItemButton } from './ItemMenu'
 
 export default function Gallery() {
   const { parent } = useNest()
@@ -65,14 +64,13 @@ function Cards({ storageKey }: { storageKey: string }) {
           const Icon = count ? Folder : FileText
           const progress = item.progress
           return (
-            <article className="gallery-card" key={item.id}>
+            <article className="gallery-card" data-item={item.id} key={item.id}>
               <div className="gallery-heading">
                 <button onClick={() => open(item.id)} data-id={item.id}>
                   <span>{item.icon || <Icon size={18} />}</span>
                   <bdi>{item.name}</bdi>
                 </button>
                 {count > 0 && <small>{count}</small>}
-                <EditItemButton item={item} />
               </div>
               {item.note && <p dir="auto">{item.note}</p>}
               <dl>
