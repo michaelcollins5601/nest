@@ -6,11 +6,11 @@
 
 **Tech stack** — Python, FastAPI, Uvicorn, standard-library sqlite3, React, TypeScript, Vite, Tailwind CSS. Introduce dnd-kit when the board arrives.
 
-**Spec** — [Product and design brief](#product-and-design-brief) in this document. The companion Hebrew PDF illustrates the proposed experience. All tasks below are planned work.
+**Spec** — [Product and design brief](#product-and-design-brief) in this document. Milestones 1–3 are integrated on main. The original design notes and checklist below are planning references. See the [README](../README.md) for shipped behavior and setup.
 
 ## Global constraints
 
-- One person, one computer, one local site. Bind to 127.0.0.1:8000. Bundle fonts, icons and scripts locally. Once built, Nest runs offline with Python alone.
+- One person, one computer, one local site. Bind to 127.0.0.1:8786. Bundle fonts, icons and scripts locally. Once built, Nest runs offline with Python alone.
 - A nonblank name is the only required input. Allow duplicate names. A new database starts empty. Use synthetic examples only in tests and demos.
 - Every view edits the same item by ID. No course, task, board or folder types. No required setup wizard. No fixed product limit on nesting.
 - Support Hebrew RTL and English LTR, keyboard and pointer, light and dark. Keep user text independent of interface direction.
@@ -26,7 +26,7 @@
 
 ## Product and design brief
 
-A student can jot down three course names between classes and organize them later. The decisive moment is switching an existing list to a board while the original, unclassified items remain visible. The approved mockup establishes the tree, breadcrumb, violet selection and interchangeable views. Replace its multi-field creation dialog with a single inline caret.
+A student can jot down three course names between classes and organize them later. The decisive moment is switching an existing list to a board while the original, unclassified items remain visible. The approved mockup establishes the tree, breadcrumb, palette-driven selection and interchangeable views. Replace its multi-field creation dialog with a single inline caret.
 
 ### What the first session feels like
 
@@ -45,9 +45,9 @@ A student can jot down three course names between classes and organize them late
 
 ### Visual direction
 
-Use careful Hebrew typography, visible focus and restrained feedback. Give Nest a compact workspace of its own. A thin branch guide connects related rows. The selected branch and active view share violet ink. Keep other chrome quiet. Use small line icons, labels and shapes alongside status colors. Reserve cards for board and gallery items.
+Use careful Hebrew typography, visible focus and restrained feedback. Give Nest a compact workspace of its own. A thin branch guide connects related rows. The selected branch and active view share the selected accent. Keep other chrome quiet. Use small line icons, labels and shapes alongside status colors. Reserve cards for board and gallery items.
 
-| Element | Proposed starting values |
+| Element | Initial Iris example (Ember is the default) |
 | --- | --- |
 | Light | Paper #FFFFFF, rail #F6F6FB, ink #202135, focus #6044CA, selection #EEEAFE |
 | Dark | Paper #1C1D28, rail #161721, ink #F3F2FA, focus #BCAEFF, selection #332C52 |
