@@ -36,6 +36,7 @@ export function useSettings() {
     function update() {
       el.style.colorScheme =
         mode === 'system' ? (media.matches ? 'dark' : 'light') : mode
+      el.dataset.dark = String(el.style.colorScheme === 'dark')
     }
     update()
     media.addEventListener('change', update)

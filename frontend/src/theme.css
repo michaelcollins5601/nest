@@ -5,22 +5,22 @@
   --base: light-dark(#fff, #161616);
   --raised: light-dark(#fff, #282829);
   --on-accent: light-dark(#fff, #25170e);
-  --paper: color-mix(in srgb, var(--tone) light-dark(0%, 3%), var(--base));
+  --paper: color-mix(in srgb, var(--tone) var(--page-tint), var(--base));
   --rail: color-mix(
     in srgb,
-    var(--tone) light-dark(4%, 8%),
+    var(--tone) var(--sidebar-tint),
     light-dark(#f8f8f8, #19191a)
   );
   --ink: color-mix(in srgb, var(--tone) 6%, light-dark(#17181b, #fff));
   --muted: color-mix(in srgb, var(--ink) 67%, var(--paper));
   --panel: color-mix(
     in srgb,
-    var(--tone) light-dark(3%, 6%),
+    var(--tone) var(--lane-tint),
     light-dark(#f6f6f7, #1d1d1e)
   );
-  --card: color-mix(in srgb, var(--tone) light-dark(0%, 6%), var(--raised));
+  --card: color-mix(in srgb, var(--tone) var(--surface-tint), var(--raised));
   --line: color-mix(in srgb, var(--ink) 14%, var(--panel));
-  --soft: color-mix(in srgb, var(--accent) light-dark(11%, 17%), var(--paper));
+  --soft: color-mix(in srgb, var(--accent) var(--selection-tint), var(--paper));
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --shadow: 0 12px 40px #08080427;
   --danger: light-dark(#b43131, #ff9b90);
@@ -279,7 +279,7 @@ main {
   padding: 0 clamp(22px, 3.4vw, 68px) 60px;
   background: radial-gradient(
     ellipse 75% 320px at 75% 0%,
-    color-mix(in srgb, var(--tone) light-dark(3%, 8%), transparent),
+    color-mix(in srgb, var(--tone) var(--header-tint), transparent),
     transparent
   );
 }
@@ -633,4 +633,21 @@ dialog.modal {
     transition: none !important;
     animation: none !important;
   }
+}
+
+:root {
+  --page-tint: 0%;
+  --sidebar-tint: 4%;
+  --lane-tint: 3%;
+  --surface-tint: 0%;
+  --selection-tint: 11%;
+  --header-tint: 3%;
+}
+:root[data-dark='true'] {
+  --page-tint: 3%;
+  --sidebar-tint: 8%;
+  --lane-tint: 6%;
+  --surface-tint: 6%;
+  --selection-tint: 17%;
+  --header-tint: 8%;
 }

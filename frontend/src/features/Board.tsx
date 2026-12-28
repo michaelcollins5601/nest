@@ -343,6 +343,7 @@ function Card({
       <button
         type="button"
         className="board-open"
+        id={'card-' + item.id}
         onClick={() => open(item.id)}
         {...listeners}
       >
@@ -377,7 +378,10 @@ function CardText({ item }: { item: Item }) {
   return (
     <>
       {option && (
-        <span className="board-tag">
+        <span
+          className="board-tag"
+          data-color={category!.options.indexOf(option) % 4}
+        >
           <bdi>{option.label}</bdi>
         </span>
       )}

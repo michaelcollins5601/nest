@@ -31,7 +31,7 @@ test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('University')
   await page
     .locator('main')
-    .getByText('Algorithms', { exact: true })
+    .getByRole('button', { name: 'Algorithms', exact: true })
     .press('F2')
   await page.locator('.rename').press('Tab')
   await expect(page.locator('main [data-depth="1"]')).toContainText(
@@ -39,7 +39,7 @@ test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
   )
   await page
     .locator('main')
-    .getByText('Algorithms', { exact: true })
+    .getByRole('button', { name: 'Algorithms', exact: true })
     .press('F2')
   await page.locator('.rename').press('Shift+Tab')
   await expect(page.locator('main [data-depth="1"]')).toHaveCount(0)
@@ -88,4 +88,135 @@ test('Numeric field, board, reload and drag', async ({ page }) => {
   await expect(card).toContainText('Draft')
   await view(page, 'table')
   await expect(value).toHaveValue('0')
+})
+test('All palettes, RTL, compact layout and narrow viewport', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const dialog = page.locator('.modal')
+  for (const name of [
+    'Iris',
+    'Graphite',
+    'Ocean',
+    'Citrus',
+    'Ember',
+    'Lagoon',
+  ]) {
+    await dialog.getByText(name, { exact: true }).click()
+    for (const mode of ['Light', 'Dark']) {
+      await dialog.getByText(mode, { exact: true }).click()
+      const style = await page
+        .locator('aside')
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(style).not.toBe('rgba(0, 0, 0, 0)')
+    }
+  }
+  await dialog.getByText('Compact').click()
+  await dialog.getByText('עברית').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 820 })
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(width)
+  }
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'Lagoon')
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact')
+})
+test('Lane creation, lost response, clear status and rejected drop', async ({
+  page,
+}) => {
+  await add(page, 'Tasks')
+  await page.locator('main').getByText('Tasks', { exact: true }).click()
+  await view(page, 'board')
+  const lane = page.locator('.board-lane').filter({ hasText: 'In progress' })
+  await lane.locator('.board-add').click()
+  await add(page, 'Proof')
+  await expect(lane).toContainText('Proof')
+  await page.route(
+    '**/api/board/drop',
+    async (route) => {
+      await route.fetch()
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await lane.locator('.board-move').click()
+  await page.locator('.lane-choice').getByText('Unassigned').click()
+  const unset = page.locator('[data-lane="unassigned"]')
+  await expect(unset).toContainText('Proof')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.route(
+    '**/api/board/drop',
+    (route) => route.fulfill({ status: 409, json: { detail: 'conflict' } }),
+    { times: 1 },
+  )
+  await unset.locator('.board-move').click()
+  await page.locator('.lane-choice').getByText('Done', { exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('changed elsewhere')
+  await expect(unset).toContainText('Proof')
+  await page.reload()
+  await expect(unset).toContainText('Proof')
+})
+test('Recover an unsaved name and reconcile an interrupted response', async ({
+  page,
+}) => {
+  const input = page.locator('#composer')
+  await page.route('**/api/items', (route) => route.abort(), { times: 1 })
+  await input.fill('Keep this draft')
+  await input.press('Enter')
+  await expect(input).toHaveValue('Keep this draft')
+  await page.route(
+    '**/api/items',
+    async (route) => {
+      await route.fetch()
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await input.press('Enter')
+  await expect(
+    page.locator('main .tree-name').filter({ hasText: 'Keep this draft' }),
+  ).toHaveCount(1)
+  await page.reload()
+  await expect(
+    page.locator('main .tree-name').filter({ hasText: 'Keep this draft' }),
+  ).toHaveCount(1)
+})
+test('Hebrew course, table scope, real tree drag and nested board', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('dialog').getByText('עברית').click()
+  await page.keyboard.press('Escape')
+  await add(page, 'אוניברסיטה')
+  await page.locator('main').getByText('אוניברסיטה', { exact: true }).click()
+  await add(page, 'מערכות הפעלה')
+  await add(page, 'מעבדה xv6')
+  await page.locator('#composer').press('Escape')
+  await expect(page.locator('#composer')).toHaveCount(0)
+  const rows = page.locator('main .tree-row')
+  await rows.last().dragTo(rows.first())
+  await expect(page.locator('main [data-depth="1"]')).toContainText('מעבדה')
+  await view(page, 'table')
+  await page
+    .getByRole('button', { name: 'הוספת שדה', exact: true })
+    .first()
+    .click()
+  await page.getByLabel('שם השדה').fill('נקודות')
+  await page.getByLabel('סוג השדה').selectOption('number')
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click()
+  await expect(page.locator('table')).toContainText('נקודות')
+  await page.locator('table .item-link').first().click()
+  await view(page, 'board')
+  await page.locator('.board-move').click()
+  await page.locator('.lane-choice').getByText('בתהליך').click()
+  await expect(page.getByRole('region', { name: 'בתהליך' })).toContainText(
+    'מעבדה',
+  )
+  await view(page, 'table')
+  await expect(page.locator('table')).not.toContainText('נקודות')
+  await expect(page.locator('table select option:checked')).toHaveText('בתהליך')
 })
