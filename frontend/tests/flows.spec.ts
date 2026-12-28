@@ -17,6 +17,7 @@ const view = (page: Page, name: string) =>
 test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
   const line = page.locator('#composer')
   await line.waitFor()
+  await expect(page.locator('.nest-outline')).toHaveCSS('outline-style', 'none')
   await line.fill('University')
   await line.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
   await expect(line).toHaveValue('University')

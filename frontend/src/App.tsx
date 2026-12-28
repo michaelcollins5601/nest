@@ -1,10 +1,17 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import ItemMenu, { EditItemButton } from './features/ItemMenu'
+import SearchPanel from './features/Search'
 import {
-  ArrowDown,
-  ArrowUp,
+  useState,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
+import {
+  Undo2,
+  Redo2,
   ChevronLeft,
   ChevronRight,
-  Ellipsis,
   Folder,
   Layers,
   LayoutGrid,
@@ -16,8 +23,6 @@ import {
   PanelRight,
   Trash2,
   X,
-  CornerDownRight,
-  CornerUpLeft,
   Search,
   RotateCcw,
 } from 'lucide-react'
@@ -54,13 +59,18 @@ function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = useNest()
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const previous = document.activeElement
     const d = ref.current!
     d.showModal()
     d.querySelector<HTMLInputElement>(
       'input[type="text"],input:not([type])',
     )?.focus()
-    return () => d.close()
+    return () => {
+      d.close()
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog
@@ -84,140 +94,6 @@ function Modal({
     </dialog>
   )
 }
-function ItemMenu({
-  x,
-  close,
-  paths,
-}: {
-  x: Item
-  close: () => void
-  paths: Map<string, string>
-}) {
-  const { t, state, write, childrenOf, parent, open } = useNest()
-  const [name, rename] = useState(x.name)
-  const [target, setTarget] = useState(x.parent_id ?? '')
-  const siblings = childrenOf(x.parent_id),
-    i = siblings.findIndex((y) => y.id === x.id)
-  const host = state.items.find((y) => y.id === x.parent_id)
-  const blocked = new Set([x.id])
-  for (const id of blocked)
-    for (const child of childrenOf(id)) blocked.add(child.id)
-  async function act(action: string, body: unknown, method = 'POST') {
-    if (await write('/items/' + x.id + action, body, method)) {
-      if (action === '/trash' && parent === x.id) open(x.parent_id)
-      close()
-    }
-  }
-  const move = (p: ID, before: ID = null) =>
-    act('/move', { parent_id: p, before_id: before })
-  const old = state.fields.filter(
-    (f) =>
-      (f.archived || f.owner_id !== x.parent_id) &&
-      x.values[f.id] !== undefined,
-  )
-  return (
-    <div className="item-menu">
-      <h2>{t('פרטי פריט', 'Item details')}</h2>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name.trim()) void act('', { name }, 'PATCH')
-        }}
-      >
-        <input
-          className="input grow"
-          dir="auto"
-          aria-label={t('שם', 'Name')}
-          value={name}
-          onChange={(e) => rename(e.target.value)}
-        />
-        <button className="btn primary" disabled={!name.trim()}>
-          {t('שמירה', 'Save')}
-        </button>
-      </form>
-      <h3>{t('העברה אל', 'Move to')}</h3>
-      <div className="flex gap-2">
-        <select
-          className="input grow"
-          aria-label={t('יעד', 'Destination')}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          <option value="">{t('המרחב שלי', 'My workspace')}</option>
-          {[...paths]
-            .filter(([id]) => !blocked.has(id))
-            .map(([id, path]) => (
-              <option key={id} value={id}>
-                {path}
-              </option>
-            ))}
-        </select>
-        <button
-          className="btn"
-          disabled={target === (x.parent_id ?? '')}
-          onClick={() => move(target || null)}
-        >
-          {t('העברה', 'Move')}
-        </button>
-      </div>
-      <div className="arrange">
-        <button
-          className="btn"
-          disabled={i <= 0}
-          onClick={() => move(x.parent_id, siblings[i - 1].id)}
-        >
-          <ArrowUp size={16} />
-          {t('למעלה', 'Up')}
-        </button>
-        <button
-          className="btn"
-          disabled={i === siblings.length - 1}
-          onClick={() => move(x.parent_id, siblings[i + 2]?.id ?? null)}
-        >
-          <ArrowDown size={16} />
-          {t('למטה', 'Down')}
-        </button>
-        <button
-          className="btn"
-          disabled={i <= 0}
-          onClick={() => move(siblings[i - 1].id)}
-        >
-          <CornerDownRight size={16} />
-          {t('הזחה פנימה', 'Indent')}
-        </button>
-        <button
-          className="btn"
-          disabled={!host}
-          onClick={() =>
-            host &&
-            move(
-              host.parent_id,
-              childrenOf(host.parent_id)[
-                childrenOf(host.parent_id).indexOf(host) + 1
-              ]?.id ?? null,
-            )
-          }
-        >
-          <CornerUpLeft size={16} />
-          {t('הזחה החוצה', 'Outdent')}
-        </button>
-      </div>
-      {!!old.length && <h3>{t('שדות קודמים', 'Previous fields')}</h3>}
-      {old.map((f) => (
-        <p key={f.id}>
-          {f.label} ·{' '}
-          {f.options.find((o) => o.id === x.values[f.id])?.label ??
-            String(x.values[f.id])}
-        </p>
-      ))}
-      <button className="btn danger" onClick={() => act('/trash', {})}>
-        <Trash2 size={16} />
-        {t('העברה לסל המחזור', 'Move to trash')}
-      </button>
-    </div>
-  )
-}
 export default function App() {
   const { state, error, setError, write, busy, refresh } = useServer()
   const prefs = useSettings(),
@@ -226,7 +102,7 @@ export default function App() {
   const [route, navigate] = useState<ID>(locationID)
   const [rail, setRail] = useState(() => !compact())
   const [popup, show] = useState<Popup | null>(null)
-  const [query, search] = useState('')
+
   const [lane, setLane] = useState<Lane | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const close = () => show(null)
@@ -270,9 +146,13 @@ export default function App() {
       })
     }
     function keys(e: KeyboardEvent) {
-      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (
+        !document.querySelector('dialog[open]') &&
+        e.key.toLowerCase() === 'k' &&
+        (e.metaKey || e.ctrlKey)
+      ) {
         e.preventDefault()
-        search('')
+
         show('search')
       }
       if (e.key === 'Escape' && compact()) setRail(false)
@@ -288,6 +168,33 @@ export default function App() {
       media.removeEventListener('change', resize)
     }
   }, [])
+  useEffect(() => {
+    function shortcuts(event: KeyboardEvent) {
+      if (
+        popup ||
+        busy ||
+        !state ||
+        event.isComposing ||
+        event.altKey ||
+        !(event.ctrlKey || event.metaKey)
+      )
+        return
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input,textarea,select,dialog'))
+      )
+        return
+      const k = event.key.toLowerCase()
+      if (k !== 'z' && k !== 'y') return
+      event.preventDefault()
+      const redo = k === 'y' || event.shiftKey
+      if (redo ? state.can_redo : state.can_undo)
+        void write(redo ? '/redo' : '/undo', {})
+    }
+    window.addEventListener('keydown', shortcuts)
+    return () => window.removeEventListener('keydown', shortcuts)
+  }, [popup, busy, state, write])
   function open(id: ID) {
     close()
     if (compact()) setRail(false)
@@ -316,7 +223,11 @@ export default function App() {
     setDismissed(false)
     if (
       view !== kind &&
-      (await write('/views/' + (parent ?? 'root'), { kind }, 'PUT'))
+      (await write(
+        '/views/' + (parent ?? 'root'),
+        { kind, lang: prefs.lang },
+        'PUT',
+      ))
     )
       setLane(null)
   }
@@ -445,7 +356,6 @@ export default function App() {
               <button
                 className="quick"
                 onClick={() => {
-                  search('')
                   show('search')
                 }}
               >
@@ -506,27 +416,40 @@ export default function App() {
                 </button>
               </span>
             ))}
-            <button
-              className="icon gear"
-              onClick={() => show('settings')}
-              aria-label={t('מראה ושפה', 'Appearance and language')}
-            >
-              <Gear size={18} />
-            </button>
+            <div className="history-actions">
+              <button
+                className="icon"
+                title={t('ביטול פעולה', 'Undo')}
+                aria-label={t('ביטול פעולה', 'Undo')}
+                disabled={!state.can_undo || busy}
+                onClick={() => write('/undo', {})}
+              >
+                <Undo2 size={18} />
+              </button>
+              <button
+                className="icon"
+                title={t('ביצוע חוזר', 'Redo')}
+                aria-label={t('ביצוע חוזר', 'Redo')}
+                disabled={!state.can_redo || busy}
+                onClick={() => write('/redo', {})}
+              >
+                <Redo2 size={18} />
+              </button>
+            </div>
           </nav>
           {!popup && warning}
           <div className="heading">
-            <span className="emblem">{current ? <Folder /> : <Layers />}</span>
-            <h1 dir="auto">{title}</h1>
-            {current && (
-              <button
-                className="icon"
-                aria-label={t('עריכה', 'Edit')}
-                onClick={() => menu(current)}
-              >
-                <Ellipsis />
-              </button>
-            )}
+            <span className="emblem">
+              {current?.icon || (current ? <Folder /> : <Layers />)}
+            </span>
+            <h1 dir="auto">
+              {current ? (
+                <button onClick={() => menu(current)}>{title}</button>
+              ) : (
+                title
+              )}
+            </h1>
+            {current && <EditItemButton item={current} />}
             <button
               className="btn primary new"
               data-testid="new"
@@ -536,6 +459,11 @@ export default function App() {
               {t('פריט חדש', 'New item')}
             </button>
           </div>
+          {current?.note && (
+            <p className="page-note" dir="auto">
+              {current.note}
+            </p>
+          )}
           <div className="tabs">{tabs}</div>
           <div key={parent ?? 'root'} className="surface">
             {view === 'board' && lane && composer}
@@ -573,28 +501,7 @@ export default function App() {
               </button>
             </>
           ) : popup === 'search' ? (
-            <>
-              <h2>{t('חיפוש', 'Search')}</h2>
-              <input
-                className="input w-full"
-                dir="auto"
-                value={query}
-                placeholder={t('חיפוש לפי שם', 'Search by name')}
-                onChange={(e) => search(e.target.value)}
-              />
-              {[...paths]
-                .filter(([id]) =>
-                  index
-                    .get(id)!
-                    .name.toLowerCase()
-                    .includes(query.trim().toLowerCase()),
-                )
-                .map(([id, path]) => (
-                  <button key={id} className="result" onClick={() => open(id)}>
-                    <bdi>{path}</bdi>
-                  </button>
-                ))}
-            </>
+            <SearchPanel />
           ) : popup === 'trash' ? (
             <>
               <h2>{t('סל מחזור', 'Trash')}</h2>

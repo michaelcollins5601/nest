@@ -1,0 +1,128 @@
+.edit-fields,
+.edit-actions,
+.edit-fields label,
+.edit-identity {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.edit-fields label {
+  font-size: 14px;
+  font-weight: 550;
+  gap: 5px;
+}
+.edit-identity {
+  grid-template-columns: minmax(0, 1fr) 76px;
+}
+.edit-fields .input {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 400;
+}
+.edit-fields .icon-input {
+  text-align: center;
+}
+.edit-fields textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+.edit-fields label.edit-property {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 10px;
+}
+.edit-property select {
+  text-overflow: ellipsis;
+}
+.edit-save {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-block: 8px 16px;
+}
+.edit-actions {
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.edit-actions h3 {
+  margin: 8px 0 0;
+}
+.edit-actions .arrange {
+  margin: 0;
+}
+.edit-actions .danger {
+  justify-self: start;
+  margin-top: 6px;
+  color: var(--danger);
+}
+.name-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.note-line {
+  display: block;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+}
+.field-table .note-line {
+  max-width: 220px;
+}
+.custom-symbol {
+  display: inline-block;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 2em;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.board-card .edit-item {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 37px;
+}
+.board-card button.board-open {
+  padding-inline-end: 72px;
+}
+.board-card button.board-open:has(.board-tag) {
+  padding-inline-end: 15px;
+}
+.board-open .board-tag {
+  max-width: calc(100% - 57px);
+}
+.edit-item:hover {
+  color: var(--accent);
+}
+@media (max-width: 599px), (pointer: coarse) {
+  .board-card .edit-item {
+    inset-inline-end: 49px;
+  }
+  .board-card button.board-open {
+    padding-inline-end: 96px;
+  }
+  .board-open .board-tag {
+    max-width: calc(100% - 81px);
+  }
+  .navtree .tree-name svg {
+    display: none;
+  }
+  .tree-row .edit-item {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tree-row .tree-name {
+    gap: 5px;
+  }
+  .field-table .note-line {
+    max-width: min(80px, 20vw);
+  }
+}

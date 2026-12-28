@@ -2,7 +2,7 @@
 
 A local, single-user workspace for named items. Enter course names one after another, add a numeric column when you need it, then open a course and arrange its assignments on a board. The outline, table and board share the same items.
 
-**Use main for the complete application.** The frontend and backend branches contain the separate implementation work for milestones 1–3. See the [roadmap](docs/plan.md) and [local API](docs/api.md).
+**Use main for the complete application.** Milestones 1–4 are integrated. The frontend and backend branches preserve the original milestones 1–3 split. See the [roadmap](docs/plan.md) and [local API](docs/api.md).
 
 ## Run locally
 
@@ -23,16 +23,29 @@ Open [Nest](http://127.0.0.1:8786/). Stop the server with Ctrl+C. To start it ag
 
 - Type a name and press Enter. Press Escape to dismiss the next input. Click a name to open it or its chevron to expand. Click the breadcrumb to go back up.
 - In List, use F2 to edit. While editing, Tab indents under the previous sibling and Shift+Tab outdents. Drag onto the middle of a row to nest, or near an edge to reorder. The item menu also supports moves, rename and recoverable trash.
+- Use the pencil beside any item in the sidebar, outline, table, board or page heading. The page title itself opens the editor too. Name, icon, notes and changed field values save together.
 - In Table, the plus in the header adds a field for direct children. Choose text, number, date, checkbox, select or status. Click a field heading to rename or archive. Previous field values stay with moved items.
 - Board groups by a status field. A first board creates the field if needed and leaves existing items unassigned. Use a lane's plus to add directly there. Drag or open the card menu to change status or order. Edit lanes beside the grouping label.
-- Cmd/Ctrl+K searches names. Settings controls Hebrew or English, light/dark/system, six palettes and row density. Preferences are per browser origin. Custom field labels remain as entered.
+- Cmd/Ctrl+K searches names. Use arrow keys and Enter to open a result. Press / on an empty add line for view and field commands. Settings at the bottom of the sidebar controls Hebrew or English, light/dark/system, six palettes and row density. Preferences are per browser origin. Custom field labels remain as entered.
 - A stale tab receives a conflict and reloads the workspace when it tries to write. Review the new state before retrying.
 
 ## Data and boundaries
 
 The SQLite database defaults to `~/Library/Application Support/Nest/nest.db` on macOS and `~/.local/share/nest/nest.db` elsewhere. Override with NEST_DB_PATH. Keep this file out of source control. Only run on a trusted local machine. There are no accounts or network sharing features.
 
-Before relying on personal data, stop the server and copy the database to a safe location. The app makes a pre-upgrade copy when migrating an existing database. Scheduled backups, full undo history, JSON import/export, smart views and MCP are future milestones.
+### Undo and redo
+
+The two header arrows work across views and restarts. Use Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z outside text controls. An edit after Undo clears the redo stack. Actions include view switches and field changes. A first switch to Board and its initial status field count as one change. The history is local to the shared workspace, including other tabs. Reload stale tabs before editing.
+
+### Backup and recovery
+
+- On the first workspace load or write each local day, Nest saves a SQLite copy in the database directory under `backups/`. It retains the seven most recent daily files. A first daily snapshot may be empty on a new installation. A separate `.pre-v*.bak` copy preserves the latest pre-upgrade state. A disk failure can affect every local copy.
+- In Settings, export JSON to an independent drive. It includes items, trash, fields, options, values and views. Browser preferences and undo history stay local. Treat backup files as private.
+- To restore JSON, select Import JSON, check the item count and confirm replacement. Nest validates the document against a temporary database and commits the replacement atomically. It resets history and keeps a `.before-import-*.bak` SQLite copy beside the database. Close other Nest tabs before restoring.
+- To inspect a SQLite backup, stop the server, copy the backup into a new folder as `review.db`, then run `NEST_DB_PATH=/absolute/path/to/review.db .venv/bin/python main.py`. Check the data and export JSON. Stop the review server, start normally and import the verified JSON. Keep the original database and backup until satisfied.
+- Use a recent Chrome for fully themed dropdown menus. Browsers without customizable select support use their native menus. The calendar supports direct day selection, arrow keys, month navigation, Today and Clear.
+
+Smart views, gallery and MCP remain future milestones.
 
 ## Development
 

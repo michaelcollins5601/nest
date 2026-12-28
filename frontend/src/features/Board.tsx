@@ -1,3 +1,4 @@
+import { EditItemButton } from './ItemMenu'
 import { useEffect, useRef, useState } from 'react'
 import {
   DndContext,
@@ -69,37 +70,22 @@ export default function Board() {
   const key = 'nest.board.' + (parent ?? 'root')
   const [group, setGroup] = useState(() => localStorage.getItem(key))
   const field = choices.find((f) => f.id === group) ?? choices[0]
-  const requested = useRef<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  async function create() {
-    requested.current = key
-    setFailed(false)
-    const result = await write('/fields', {
-      owner_id: parent,
-      label: t('סטטוס', 'Status'),
-      kind: 'status',
-      options: [
-        { label: t('לביצוע', 'To do') },
-        { label: t('בתהליך', 'In progress') },
-        { label: t('הושלם', 'Done'), is_done: true },
-      ],
-    })
-    if (!result) setFailed(true)
-  }
-  useEffect(() => {
-    if (field) requested.current = null
-    else if (!busy && requested.current !== key) void create()
-  }, [field, key, busy])
-  useEffect(() => setGroup(localStorage.getItem(key)), [key])
   if (!field)
-    return failed ? (
-      <button className="btn" onClick={create} disabled={busy}>
+    return (
+      <button
+        className="btn"
+        disabled={busy}
+        onClick={() =>
+          write(
+            '/views/' + (parent ?? 'root'),
+            { kind: 'board', lang: document.documentElement.lang },
+            'PUT',
+          )
+        }
+      >
         {t('יצירת שדה סטטוס', 'Create status field')}
       </button>
-    ) : (
-      <p role="status">{t('מכין את הלוח…', 'Preparing board…')}</p>
     )
-
   return (
     <div className="board-view">
       <div className="board-controls">
@@ -349,6 +335,7 @@ function Card({
       >
         <CardText item={item} />
       </button>
+      <EditItemButton item={item} />
       <button
         className="icon board-move"
         onClick={onMove}
@@ -385,7 +372,19 @@ function CardText({ item }: { item: Item }) {
           <bdi>{option.label}</bdi>
         </span>
       )}
-      <bdi className="board-name">{item.name}</bdi>
+      <span className="board-name">
+        {item.icon && (
+          <bdi className="custom-symbol" aria-hidden="true">
+            {item.icon}{' '}
+          </bdi>
+        )}
+        <bdi>{item.name}</bdi>
+      </span>
+      {item.note && (
+        <bdi className="note-line" aria-hidden="true">
+          {item.note}
+        </bdi>
+      )}
       {(dateText || children > 0) && (
         <span className="board-meta">
           {dateText && (

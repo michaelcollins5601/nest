@@ -3,7 +3,7 @@ from tests.support import Workspace
 
 class Items(Workspace):
     def test_capture_and_restart(self):
-        self.assertEqual(self.state, dict(revision=0, items=[], fields=[], views={}))
+        self.assertEqual(self.state, dict(revision=0, can_undo=False, can_redo=False, items=[], fields=[], views={}))
         self.write('/items', name='   ', status=422)
         self.write('/items', name=' Hebrew שלום ')
         uid = self.state['items'][0]['id']

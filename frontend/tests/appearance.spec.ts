@@ -1,0 +1,117 @@
+import { expect, test } from '@playwright/test'
+
+test('History, title editing, keyboard focus and settings placement', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  await page.goto('/')
+  const line = page.locator('#composer')
+  await line.fill('History demo')
+  await line.press('Enter')
+  await page
+    .locator('main .tree-name')
+    .filter({ hasText: 'History demo' })
+    .click()
+  const title = page.locator('h1 button')
+  await title.click()
+  await page.getByLabel('Name', { exact: true }).fill('Changed title')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(title).toHaveText('Changed title')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(title).toHaveText('History demo')
+  await page.keyboard.press('Control+Shift+z')
+  await expect(title).toHaveText('Changed title')
+  await line.focus()
+  await line.pressSequentially('Typing')
+  await page.keyboard.press('Control+z')
+  await expect(title).toHaveText('Changed title')
+  await page.keyboard.press('Control+k')
+  const search = page.getByPlaceholder('Search by name')
+  await search.fill('CHANGED TITLE')
+  await expect(page.locator('.matches .result')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(line).toBeFocused()
+  await expect(page.locator('nav .lucide-settings')).toHaveCount(0)
+  await expect(page.locator('.foot .lucide-settings')).toHaveCount(1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(width)
+    await expect(title).toBeVisible()
+  }
+})
+test('Export and confirmed import use a disposable workspace', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  await page.goto('/')
+  const settings = page.locator('.foot button').last()
+  await settings.click()
+  const download = page.waitForEvent('download')
+  await page.getByText('Export JSON').click()
+  const path = await (await download).path()
+  await page.keyboard.press('Escape')
+  await page.locator('#composer').fill('Removed by confirmed import')
+  await page.locator('#composer').press('Enter')
+  await expect(page.locator('main')).toContainText(
+    'Removed by confirmed import',
+  )
+  await settings.click()
+  await page.locator('input[type=file]').setInputFiles(path)
+  await expect(page.locator('main')).toContainText(
+    'Removed by confirmed import',
+  )
+  await page.getByText('Confirm replacement').click()
+  await expect(page.locator('.modal')).toHaveCount(0)
+  await expect(page.locator('#composer')).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(
+    'Removed by confirmed import',
+  )
+  await expect(
+    page.getByRole('button', { name: 'Undo', exact: true }),
+  ).toBeDisabled()
+})
+
+test('Themed field menus and calendar in cells and editor', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  await page.goto('/')
+  const input = page.locator('#composer')
+  await input.fill('Calendar test')
+  await input.press('Enter')
+  await page
+    .locator('main .tree-name')
+    .filter({ hasText: 'Calendar test' })
+    .click()
+  await input.fill('Read')
+  await input.press('Enter')
+  await page.locator('main .tree-row').first().waitFor()
+  await page.locator('[data-view="board"]').click()
+  await page.locator('.board-card').first().waitFor()
+  await page.locator('[data-view="table"]').click()
+  const status = page.locator('.choice select')
+  await expect(status).toHaveCSS('appearance', 'base-select')
+  await status.click()
+  await expect(page.locator('select:open')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Add field', exact: true }).click()
+  await page.getByLabel('Field name').fill('Due')
+  await page.getByLabel('Field type').selectOption('date')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const trigger = page.locator('table .date-trigger')
+  await trigger.click()
+  const calendar = page.locator('.calendar:popover-open')
+  await calendar.getByLabel('Next month').click()
+  await calendar.locator('button[data-day$="-15"]').click()
+  await expect(trigger).toContainText('15/')
+  await page.reload()
+  await expect(trigger).toContainText('15/')
+  await page.locator('tbody .edit-item').click()
+  await page.locator('.modal .date-trigger').click()
+  await calendar.getByText('Clear', { exact: true }).click()
+  await page.locator('.modal').getByText('Save', { exact: true }).click()
+  await expect(trigger).toContainText('Set date')
+})

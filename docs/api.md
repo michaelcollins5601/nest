@@ -11,3 +11,9 @@ type Snapshot={revision:number,items:Item[],fields:Field[],views:Record<string,'
 ```
 
 Include ALL items including trash (trashed_at on independent trash marks only). Use key 'root' for root view. Server DOES NOT auto-create a status field, UI will POST if needed. NEST_DB_PATH and NEST_PORT env overrides for testing. Serve frontend/dist including history fallback.
+
+## Milestone 4
+
+Items now include note and icon strings. PATCH /items/{id} accepts name, icon (up to 16 characters), note and values keyed by field ID. Changes apply atomically. PUT /views/{owner} accepts optional lang (he or en) and creates the initial status field together with Board when absent. Snapshots add can_undo and can_redo. POST /undo and /redo use the usual If-Match revision and an empty JSON object.
+
+GET /search?q= returns results with id, icon and a path array. GET /export returns a Nest version 1 JSON document. POST /import takes {confirm:true,data:document} with If-Match and returns the updated snapshot. Replacement resets history.

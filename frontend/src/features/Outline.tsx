@@ -1,9 +1,9 @@
+import { EditItemButton } from './ItemMenu'
 import { useState, useRef, type DragEvent, type KeyboardEvent } from 'react'
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Ellipsis,
   FileText,
   Folder,
   GripVertical,
@@ -13,7 +13,7 @@ import {
 import { useNest, type ID, type Item } from '../shared'
 
 export function Outline({ rail = false }: { rail?: boolean }) {
-  const { state, parent, open, menu, t, he, childrenOf, write } = useNest()
+  const { state, parent, open, t, he, childrenOf, write } = useNest()
   const [expanded, expand] = useState<Set<string>>(() => new Set())
   const [edit, setEdit] = useState<ID>(null)
   const [name, setName] = useState('')
@@ -120,7 +120,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
   }
   return (
     <div
-      className={rail ? 'navtree' : 'outline'}
+      className={rail ? 'navtree' : 'nest-outline'}
       onDragEnd={() => setTarget('')}
     >
       {rows.map(({ x, depth, shown }) => {
@@ -213,20 +213,25 @@ export function Outline({ rail = false }: { rail?: boolean }) {
                   }
                 }}
               >
-                <Glyph size={rail ? 17 : 19} />
-                <bdi>{x.name}</bdi>
+                {x.icon ? (
+                  <bdi className="custom-symbol" aria-hidden="true">
+                    {x.icon}
+                  </bdi>
+                ) : (
+                  <Glyph size={rail ? 17 : 19} />
+                )}
+                <span className="name-copy">
+                  <bdi>{x.name}</bdi>
+                  {!rail && x.note && (
+                    <bdi className="note-line" aria-hidden="true">
+                      {x.note}
+                    </bdi>
+                  )}
+                </span>
               </button>
             )}
             {!rail && !!count && <small>{count}</small>}
-            {!rail && (
-              <button
-                className="icon more"
-                aria-label={t('פעולות עבור ', 'Actions for ') + x.name}
-                onClick={() => menu(x)}
-              >
-                <Ellipsis size={17} />
-              </button>
-            )}
+            {edit !== x.id && <EditItemButton item={x} />}
           </div>
         )
       })}

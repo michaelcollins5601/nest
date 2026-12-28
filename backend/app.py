@@ -1,4 +1,6 @@
 from pathlib import Path
+from contextlib import closing
+from uuid import uuid4
 import re
 import sqlite3
 
@@ -7,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, fields, items, views
+from . import db, fields, items, views, history, backup
 
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -46,15 +48,57 @@ def create_app(db_path: Path) -> FastAPI:
     async def unavailable(request, exc):
         return error(503, "Cannot access the workspace database")
 
-    def mutate(request, operation):
+    def snapshot(conn):
+        return dict(db.snapshot(conn), **history.flags(conn))
+
+    def mutate(request, operation, record=True):
+        backup.daily(db_path)
         with db.transaction(db_path, request.headers["if-match"]) as conn:
+            if record:
+                before = history.capture(conn)
             operation(conn)
-            return db.snapshot(conn)
+            if record:
+                history.record(conn, before)
+            return snapshot(conn)
+
+    @app.post("/api/undo")
+    def undo(request: Request):
+        return mutate(request, lambda c: history.step(c, False), False)
+
+    @app.post("/api/redo")
+    def redo(request: Request):
+        return mutate(request, lambda c: history.step(c, True), False)
+
+    @app.get("/api/search")
+    def search(q: str = ""):
+        with db.transaction(db_path) as conn:
+            return {"results": items.search(conn, q)}
+
+    @app.get("/api/export")
+    def download():
+        with db.transaction(db_path) as conn:
+            return JSONResponse(backup.export(conn), headers={
+                "Content-Disposition": 'attachment; filename="nest.json"'})
+
+    @app.post("/api/import")
+    def replace(request: Request, body: dict):
+        if body.get("confirm") is not True or not isinstance(body.get("data"), dict):
+            return error(422, "Confirm the replacement first")
+
+        def restore(conn):
+            backup.restore(conn, body["data"])
+            # The writer holds the revision lock. A separate reader still sees
+            # the original workspace until the transaction commits.
+            dest = db_path.with_name(f"{db_path.name}.before-import-{uuid4()}.bak")
+            with closing(db.connect(db_path)) as source, closing(sqlite3.connect(dest)) as copy:
+                source.backup(copy)
+        return mutate(request, restore, False)
 
     @app.get("/api/state")
     def state():
+        backup.daily(db_path)
         with db.transaction(db_path) as conn:
-            return db.snapshot(conn)
+            return snapshot(conn)
 
     @app.get("/api/items")
     def children(parent_id: str | None = None):
@@ -76,8 +120,8 @@ def create_app(db_path: Path) -> FastAPI:
         return mutate(request, lambda c: views.create_item(c, body))
 
     @app.patch("/api/items/{uid}")
-    def rename(request: Request, uid: str, body: items.Rename):
-        return mutate(request, lambda c: items.rename(c, uid, body.name))
+    def rename(request: Request, uid: str, body: items.Details):
+        return mutate(request, lambda c: items.edit(c, uid, body))
 
     @app.post("/api/items/{uid}/move")
     def move(request: Request, uid: str, body: items.Move):
@@ -105,7 +149,7 @@ def create_app(db_path: Path) -> FastAPI:
 
     @app.put("/api/views/{owner_key}")
     def remember(request: Request, owner_key: str, body: views.View):
-        return mutate(request, lambda c: views.set_view(c, owner_key, body.kind))
+        return mutate(request, lambda c: views.set_view(c, owner_key, body.kind, body.lang))
 
     @app.post("/api/board/drop")
     def drop(request: Request, body: views.Drop):

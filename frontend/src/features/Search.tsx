@@ -1,0 +1,86 @@
+import { useState, useEffect } from 'react'
+import { useNest } from '../shared'
+
+type Match = { id: string; icon: string; path: string[] }
+export default function SearchPanel() {
+  const { t, open } = useNest()
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Match[]>([])
+  const [error, setError] = useState(false)
+  const [selected, select] = useState(0)
+  useEffect(() => {
+    const ctl = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          '/api/search?q=' + encodeURIComponent(query),
+          { signal: ctl.signal },
+        )
+        if (!response.ok) throw Error()
+        const { results } = await response.json()
+        if (!ctl.signal.aborted) {
+          setResults(results)
+          select(0)
+          setError(false)
+        }
+      } catch {
+        if (!ctl.signal.aborted) setError(true)
+      }
+    }, 80)
+    return () => {
+      clearTimeout(timer)
+      ctl.abort()
+    }
+  }, [query])
+  return (
+    <>
+      <h2>{t('חיפוש', 'Search')}</h2>
+      <input
+        className="input w-full"
+        dir="auto"
+        aria-label={t('חיפוש לפי שם', 'Search by name')}
+        placeholder={t('חיפוש לפי שם', 'Search by name')}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setResults([])
+        }}
+        onKeyDown={(e) => {
+          if (!results.length || e.nativeEvent.isComposing) return
+          if (e.key === 'Enter') open(results[selected].id)
+          if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+            e.preventDefault()
+            const n =
+              (selected + (e.key === 'ArrowDown' ? 1 : -1) + results.length) %
+              results.length
+            select(n)
+            document
+              .getElementById('match-' + n)
+              ?.scrollIntoView({ block: 'nearest' })
+          }
+        }}
+      />
+      <div className="matches">
+        {error ? (
+          <p role="alert">{t('החיפוש נכשל', 'Search failed')}</p>
+        ) : results.length ? (
+          results.map((hit, i) => (
+            <button
+              id={'match-' + i}
+              key={hit.id}
+              className="result"
+              aria-current={selected === i}
+              onClick={() => open(hit.id)}
+            >
+              <bdi>
+                {hit.icon} {hit.path.join(' / ')}
+              </bdi>
+            </button>
+          ))
+        ) : (
+          <p>{t('אין תוצאות', 'No matches')}</p>
+        )}
+      </div>
+    </>
+  )
+}

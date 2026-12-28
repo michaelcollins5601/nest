@@ -302,7 +302,6 @@ nav button {
   overflow-wrap: anywhere;
   text-align: start;
 }
-.gear,
 .new {
   margin-inline-start: auto;
 }
@@ -462,7 +461,7 @@ dialog.modal {
   border: 1px solid var(--line);
   border-radius: 18px;
   width: min(450px, 94vw);
-  max-height: 88dvh;
+  max-height: 94dvh;
   box-shadow: var(--shadow);
 }
 .modal::backdrop,
@@ -650,4 +649,59 @@ dialog.modal {
   --surface-tint: 6%;
   --selection-tint: 17%;
   --header-tint: 8%;
+}
+.history-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 4px;
+}
+[dir='rtl'] .history-actions svg {
+  transform: scaleX(-1);
+}
+.matches {
+  max-height: 50dvh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.result[aria-current='true'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.backup p,
+.page-note {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.backup {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+}
+.backup [role='alert'] {
+  margin-top: 12px;
+}
+.heading h1 button {
+  overflow-wrap: anywhere;
+  display: inline;
+  text-align: start;
+}
+.emblem {
+  overflow: hidden;
+}
+.modal {
+  overscroll-behavior: contain;
+}
+
+.settings h3 {
+  margin-block: 12px 5px;
+}
+.settings .backup {
+  margin-top: 12px;
+}
+.settings .backup p {
+  font-size: 14px;
+  margin-bottom: 8px;
 }

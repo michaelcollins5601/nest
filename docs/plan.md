@@ -6,7 +6,7 @@
 
 **Tech stack** — Python, FastAPI, Uvicorn, standard-library sqlite3, React, TypeScript, Vite, Tailwind CSS. Introduce dnd-kit when the board arrives.
 
-**Spec** — [Product and design brief](#product-and-design-brief) in this document. Milestones 1–3 are integrated on main. The original design notes and checklist below are planning references. See the [README](../README.md) for shipped behavior and setup.
+**Spec** — [Product and design brief](#product-and-design-brief) in this document. Milestones 1–4 are integrated on main. The original design notes and checklist below are planning references. See the [README](../README.md) for shipped behavior and setup.
 
 ## Global constraints
 
@@ -132,16 +132,16 @@ For **each task**, write the named tests first, run them against the previous mi
 
 ### T5 · Recover edits and protect personal data
 
-- [ ] Add tests/test_history.py and tests/test_backup.py. Round-trip a subtree, field change and board drop through undo/redo. Reject stale undo after a second client writes. Test corrupt input, backup during writes and rollback after a failed migration.
-- [ ] Add backend/migrations/003_history.sql and backend/history.py. Record each user action as one reversible operation in its transaction. Clear redo on divergent edits. Add undo/redo controls to App.tsx, respecting native text editing.
-- [ ] Add backend/backup.py. Make a consistent SQLite backup before upgrades and once per active day. Keep seven daily snapshots outside the repository plus the latest pre-upgrade copy. Provide versioned JSON export/import. Validate schema, hierarchy, IDs and references in a temporary database before any confirmed replacement. Keep the original until verification succeeds.
-- [ ] Restore into a different temporary path, compare IDs, order, views and values, then reopen. Document restore and same-disk limitations in README.md. Commit “Protect edits and verify recovery”.
+- [x] Add tests/test_history.py and tests/test_backup.py. Round-trip a subtree, field change and board drop through undo/redo. Reject stale undo after a second client writes. Test corrupt input, backup during writes and rollback after a failed migration.
+- [x] Add backend/migrations/003_history.sql and backend/history.py. Record each user action as one reversible operation in its transaction. Clear redo on divergent edits. Add undo/redo controls to App.tsx, respecting native text editing.
+- [x] Add backend/backup.py. Make a consistent SQLite backup before upgrades and once per active day. Keep seven daily snapshots outside the repository plus the latest pre-upgrade copy. Provide versioned JSON export/import. Validate schema, hierarchy, IDs and references in a temporary database before any confirmed replacement. Keep the original until verification succeeds.
+- [x] Restore into a different temporary path, compare IDs, order, views and values, then reopen. Document restore and same-disk limitations in README.md. Commit “Protect edits and verify recovery”.
 
 ### T6 · Find, read and edit comfortably
 
-- [ ] Add tests/test_search.py and frontend/tests/appearance.spec.ts. Find a mixed Hebrew/English title and two identical names on separate paths. Exercise both themes, direction changes, focus return, narrow layout and reduced motion.
-- [ ] Implement GET /api/search?q= in backend/items.py with case-folded name matching and path results. Add features/Search.tsx and preferences in App.tsx. Expose Cmd/Ctrl+K, slash actions, local theme override and language selection. Add optional item notes and icons via backend/migrations/004_details.sql.
-- [ ] Compare screenshots at all three brief widths. Test keyboard-only creation and movement, visible focus and retry with an unsaved draft. Commit “Polish bilingual daily use”.
+- [x] Add tests/test_search.py and frontend/tests/appearance.spec.ts. Find a mixed Hebrew/English title and two identical names on separate paths. Exercise both themes, direction changes, focus return, narrow layout and reduced motion.
+- [x] Implement GET /api/search?q= in backend/items.py with case-folded name matching and path results. Add features/Search.tsx and preferences in App.tsx. Expose Cmd/Ctrl+K, slash actions, local theme override and language selection. Add optional item notes and icons via backend/migrations/004_details.sql.
+- [x] Compare screenshots at all three brief widths. Test keyboard-only creation and movement, visible focus and retry with an unsaved draft. Commit “Polish bilingual daily use”.
 
 ### T7 · Gallery and richer fields
 

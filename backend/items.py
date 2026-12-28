@@ -105,3 +105,38 @@ def set_trashed(db, uid, trash):
         raise HTTPException(422, "No change to trash state")
     marker = datetime.now(timezone.utc).isoformat() if trash else None
     db.execute("UPDATE items SET trashed_at=? WHERE id=?", (marker, uid))
+
+
+class Details(Payload):
+    name: Label | None = None
+    note: str | None = None
+    icon: Annotated[str, StringConstraints(max_length=16)] | None = None
+    values: dict[str, str | int | float | bool | None] = {}
+
+
+def edit(db, uid, body):
+    from .fields import set_cell
+    path(db, uid)
+    db.execute("""UPDATE items SET name=coalesce(?,name), note=coalesce(?,note),
+                  icon=coalesce(?,icon) WHERE id=?""", (body.name, body.note, body.icon, uid))
+    for field_id, value in body.values.items():
+        set_cell(db, uid, field_id, value)
+
+
+def search(db, query):
+    needle = query.strip().casefold()
+    rows = db.execute("SELECT id,parent_id,name,icon FROM items WHERE trashed_at IS NULL")
+    active = {row['id']: dict(row) for row in rows}
+    results = []
+    for item in active.values():
+        if needle not in item['name'].casefold():
+            continue
+        trail = []
+        node = item
+        while node:
+            trail.append(node['name'])
+            if node['parent_id'] is None:
+                results.append(dict(id=item['id'], icon=item['icon'], path=trail[::-1]))
+                break
+            node = active.get(node['parent_id'])
+    return results

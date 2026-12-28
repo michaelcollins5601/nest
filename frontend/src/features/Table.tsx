@@ -1,9 +1,11 @@
+import DatePicker from './DatePicker'
+import { shade } from '../shared'
+import { EditItemButton } from './ItemMenu'
 import { useState, type KeyboardEvent } from 'react'
 import {
   ArchiveRestore,
   CalendarDays,
   ChevronDown,
-  Ellipsis,
   FileText,
   Hash,
   ListChecks,
@@ -28,7 +30,7 @@ const kinds = {
 type Value = string | boolean | number | null
 
 function Cell({ item, field }: { item: Item; field?: Field }) {
-  const { t, write, open, childrenOf, menu } = useNest()
+  const { t, write, open, childrenOf } = useNest()
   const saved = field ? (item.values[field.id] ?? null) : item.name
   const [draft, setDraft] = useState<Value>()
   const [failed, setFailed] = useState(false)
@@ -99,20 +101,36 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
               }
             }}
           >
-            <FileText size={16} />
-            <bdi>{item.name}</bdi>
+            {item.icon ? (
+              <bdi className="custom-symbol" aria-hidden="true">
+                {item.icon}
+              </bdi>
+            ) : (
+              <FileText size={16} />
+            )}
+            <span className="name-copy">
+              <bdi>{item.name}</bdi>
+              {item.note && (
+                <bdi className="note-line" aria-hidden="true">
+                  {item.note}
+                </bdi>
+              )}
+            </span>
             {count > 0 && <small>{count}</small>}
           </button>
-          <button
-            className="icon"
-            aria-label={t('פעולות', 'Actions') + ' ' + item.name}
-            onClick={() => menu(item)}
-          >
-            <Ellipsis size={16} />
-          </button>
+          <EditItemButton item={item} />
         </>
       )
     }
+    if (field?.kind === 'date')
+      return (
+        <DatePicker
+          label={label}
+          disabled={pending}
+          value={String(value ?? '')}
+          onChange={commit}
+        />
+      )
     if (field?.kind === 'select' || field?.kind === 'status') {
       const selected = field.options.find((o) => o.id === value)
       const style = !selected
@@ -125,7 +143,10 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
               ? 'todo'
               : 'active'
       return (
-        <div className={'choice ' + style}>
+        <div
+          className={'choice ' + style}
+          data-shade={selected ? shade(field, selected) : undefined}
+        >
           <select
             aria-label={label}
             value={String(value ?? '')}
@@ -138,6 +159,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
               .map((o) => (
                 <option
                   key={o.id}
+                  data-shade={shade(field, o)}
                   value={o.id}
                   disabled={o.archived}
                   dir="auto"
@@ -185,7 +207,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
         autoFocus={!field}
         step={field?.kind === 'number' ? 'any' : undefined}
         className="cell-input"
-        dir={field?.kind === 'date' ? 'ltr' : 'auto'}
+        dir="auto"
         value={String(value ?? '')}
         placeholder="—"
         onChange={(ev) => {

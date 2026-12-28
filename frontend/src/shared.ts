@@ -14,6 +14,8 @@ export type Field = {
   archived: boolean
 }
 export type Item = {
+  note: string
+  icon: string
   id: string
   name: string
   parent_id: string | null
@@ -22,6 +24,8 @@ export type Item = {
   values: Record<string, string | number | boolean>
 }
 export type Snapshot = {
+  can_undo: boolean
+  can_redo: boolean
   revision: number
   items: Item[]
   fields: Field[]
@@ -51,3 +55,12 @@ export type Context = {
 }
 export const Workspace = createContext<Context>(null!)
 export const useNest = () => useContext(Workspace)
+export function shade(field: Field, option: Option) {
+  if (field.kind === 'status')
+    return option.is_done
+      ? 'done'
+      : option === field.options[0]
+        ? 'todo'
+        : 'active'
+  return String(field.options.indexOf(option) % 4)
+}

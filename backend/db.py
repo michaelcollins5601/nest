@@ -24,11 +24,16 @@ def initialize(path: Path):
         if version == len(migrations):
             return
         if version:
-            backup = path.with_name(f"{path.name}.pre-v{version+1}-{uuid4()}.bak")
+            backup = path.with_name(f"{path.name}.pre-v{len(migrations)}-{uuid4()}.bak")
             with closing(sqlite3.connect(backup)) as dest:
                 db.backup(dest)
         sql = "\n".join(m.read_text(encoding="utf-8") for m in migrations[version:])
         db.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version={len(migrations)};\nCOMMIT;")
+
+        if version:
+            for old in path.parent.glob(f"{path.name}.pre-v*-*.bak"):
+                if old != backup:
+                    old.unlink(missing_ok=True)
 
 
 def revision(db):

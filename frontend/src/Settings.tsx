@@ -1,3 +1,4 @@
+import Backup from './features/Backup'
 import { useState, useLayoutEffect } from 'react'
 import { Sun, Moon, Monitor, Check } from 'lucide-react'
 import { useNest } from './shared'
@@ -125,6 +126,7 @@ export function Settings({
           {t('קומפקטית', 'Compact')}
         </button>
       </div>
+      <Backup />
     </div>
   )
 }
