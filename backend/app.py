@@ -118,6 +118,8 @@ def create_app(db_path: Path) -> FastAPI:
     def index(route: str):
         if route.split("/", 1)[0] == "api" or not (DIST / "index.html").is_file():
             raise HTTPException(404, "Not found")
+        if route == "nest.svg" and (DIST / route).is_file():
+            return FileResponse(DIST / route)
         return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
