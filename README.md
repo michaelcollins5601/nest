@@ -6,26 +6,26 @@ A local, single-user workspace for named items. Enter course names one after ano
 
 Seven tasks, four views. Click the festival board to see which team owns each task, or open the list and gallery below.
 
-[![Lantern Festival board with two tasks to do, two in progress and three done. Click for the table.](docs/demo/board.png)](docs/demo/table.png)
+[![Lantern Festival board with two tasks to do, two in progress and three done. Click for the table.](docs/demo/ember-dark/board.png)](docs/demo/ember-dark/table.png)
 
 <details>
 <summary><strong>Table</strong> · Compare teams and statuses here</summary>
 
-![The same seven tasks grouped into rows with status and team columns](docs/demo/table.png)
+![The same seven tasks grouped into rows with status and team columns](docs/demo/ember-dark/table.png)
 
 </details>
 
 <details>
 <summary><strong>List</strong> · See the original task order</summary>
 
-![Festival tasks in capture order, starting with Print event maps](docs/demo/list.png)
+![Festival tasks in capture order, starting with Print event maps](docs/demo/ember-dark/list.png)
 
 </details>
 
 <details>
 <summary><strong>Gallery</strong> · Browse tasks as cards</summary>
 
-![Festival cards showing each task’s status and team](docs/demo/gallery.png)
+![Festival cards showing each task’s status and team](docs/demo/ember-dark/gallery.png)
 
 </details>
 
