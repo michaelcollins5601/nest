@@ -1,3 +1,4 @@
+import json
 from contextlib import closing, contextmanager
 from pathlib import Path
 import sqlite3
@@ -50,4 +51,14 @@ def transaction(path: Path, expected: str | None = None):
 def snapshot(db):
     items = [dict(row, values={}) for row in db.execute(
         "SELECT * FROM items ORDER BY parent_id, position")]
-    return dict(revision=revision(db), items=items, fields=[], views={})
+    by_id = {item["id"]: item for item in items}
+    for uid, field_id, value in db.execute("SELECT item_id, field_id, value_json FROM item_values"):
+        by_id[uid]["values"][field_id] = json.loads(value)
+    fields = {row["id"]: dict(row, options=[], archived=bool(row["archived"]))
+              for row in db.execute("SELECT * FROM fields ORDER BY rowid")}
+    for row in db.execute("SELECT * FROM options ORDER BY field_id, position"):
+        fields[row["field_id"]]["options"].append(dict(
+            id=row["id"], label=row["label"], is_done=bool(row["is_done"]),
+            archived=bool(row["archived"])))
+    views = dict(db.execute("SELECT owner_key, kind FROM views"))
+    return dict(revision=revision(db), items=items, fields=list(fields.values()), views=views)

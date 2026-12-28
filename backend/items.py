@@ -18,6 +18,8 @@ class Rename(Payload):
 
 
 class NewItem(Rename):
+    field_id: str | None = None
+    option_id: str | None = None
     id: str | None = None
     parent_id: str | None = None
     before_id: str | None = None

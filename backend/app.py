@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, items
+from . import db, fields, items, views
 
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -73,7 +73,7 @@ def create_app(db_path: Path) -> FastAPI:
 
     @app.post("/api/items")
     def add(request: Request, body: items.NewItem):
-        return mutate(request, lambda c: items.create_item(c, body))
+        return mutate(request, lambda c: views.create_item(c, body))
 
     @app.patch("/api/items/{uid}")
     def rename(request: Request, uid: str, body: items.Rename):
@@ -90,6 +90,26 @@ def create_app(db_path: Path) -> FastAPI:
     @app.post("/api/items/{uid}/restore")
     def restore(request: Request, uid: str):
         return mutate(request, lambda c: items.set_trashed(c, uid, False))
+
+    @app.post("/api/fields")
+    def add_field(request: Request, body: fields.NewField):
+        return mutate(request, lambda c: fields.create(c, body))
+
+    @app.patch("/api/fields/{field_id}")
+    def edit_field(request: Request, field_id: str, body: fields.EditField):
+        return mutate(request, lambda c: fields.edit(c, field_id, body))
+
+    @app.put("/api/items/{uid}/values/{field_id}")
+    def set_cell(request: Request, uid: str, field_id: str, body: fields.Cell):
+        return mutate(request, lambda c: fields.set_cell(c, uid, field_id, body.value))
+
+    @app.put("/api/views/{owner_key}")
+    def remember(request: Request, owner_key: str, body: views.View):
+        return mutate(request, lambda c: views.set_view(c, owner_key, body.kind))
+
+    @app.post("/api/board/drop")
+    def drop(request: Request, body: views.Drop):
+        return mutate(request, lambda c: views.drop(c, body))
 
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"))
