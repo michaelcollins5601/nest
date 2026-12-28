@@ -22,7 +22,12 @@ export function Outline({ rail = false }: { rail?: boolean }) {
   const autoOpen = new Set<string>()
   const index = new Map(state.items.map((x) => [x.id, x]))
   if (rail)
-    for (let x = parent; x; x = index.get(x)?.parent_id ?? null) autoOpen.add(x)
+    for (
+      let x = parent ? (index.get(parent)?.parent_id ?? null) : null;
+      x;
+      x = index.get(x)?.parent_id ?? null
+    )
+      autoOpen.add(x)
   const [closed, collapse] = useState(new Set<string>())
   function toggle(id: string, show: boolean) {
     const a = new Set(expanded),
@@ -238,37 +243,39 @@ export function Composer({
   cancel: () => void
   actions: () => void
 }) {
-  const { state, parent, t, write } = useNest()
+  const { state, parent, t, write, items } = useNest()
   const [draft, setDraft] = useState('')
-  const locked = useRef(false)
-  const id = useRef(crypto.randomUUID())
+  const id = useRef<{ name: string; id: string } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const [failed, setFailed] = useState('')
   const label = state.fields
     .find((f) => f.id === lane.field_id)
     ?.options.find((o) => o.id === lane.option_id)?.label
   async function commit() {
-    if (!draft.trim() || locked.current) return
-    locked.current = true
+    if (!draft.trim()) return
     const name = draft.trim()
+    const token =
+      id.current?.name === name ? id.current.id : crypto.randomUUID()
+    id.current = null
     setDraft('')
+    input.current?.focus()
     const result = await write('/items', {
-      id: id.current,
+      id: token,
       parent_id: parent,
       name,
       ...lane,
     })
-    locked.current = false
     if (result) {
-      id.current = crypto.randomUUID()
-      setFailed('')
+      if (document.activeElement === input.current)
+        input.current?.scrollIntoView({ block: 'nearest' })
+      setFailed((d) => (d === name ? '' : d))
     } else {
+      id.current = { name, id: token }
       setDraft((d) => {
         return d || name
       })
       setFailed(name)
     }
-    input.current?.focus()
   }
   return (
     <div className="capture">
@@ -279,7 +286,7 @@ export function Composer({
           id="composer"
           ref={input}
           dir="auto"
-          autoFocus
+          autoFocus={!items.length || lane.field_id !== undefined}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={t('שם הפריט הבא', 'Next item name')}

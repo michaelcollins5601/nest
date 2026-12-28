@@ -89,6 +89,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
           <button
             type="button"
             className="item-link"
+            id={'table-' + item.id}
             onClick={() => open(item.id)}
             data-id={item.id}
             onKeyDown={(ev) => {

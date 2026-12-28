@@ -111,7 +111,9 @@ function ItemMenu({
   const move = (p: ID, before: ID = null) =>
     act('/move', { parent_id: p, before_id: before })
   const old = state.fields.filter(
-    (f) => f.owner_id !== x.parent_id && x.values[f.id] !== undefined,
+    (f) =>
+      (f.archived || f.owner_id !== x.parent_id) &&
+      x.values[f.id] !== undefined,
   )
   return (
     <div className="item-menu">
@@ -226,7 +228,7 @@ export default function App() {
   const [popup, show] = useState<Popup | null>(null)
   const [query, search] = useState('')
   const [lane, setLane] = useState<Lane | null>(null)
-  const [composerKey, reset] = useState(0)
+  const [dismissed, setDismissed] = useState(false)
   const close = () => show(null)
   const home = t('המרחב שלי', 'My workspace')
   const raw = new Map<ID, Item[]>(),
@@ -257,6 +259,7 @@ export default function App() {
   useEffect(() => {
     function back() {
       navigate(locationID())
+      setDismissed(false)
       show(null)
       setLane(null)
       requestAnimationFrame(() => {
@@ -296,9 +299,11 @@ export default function App() {
     history.pushState({}, '', id ? '/items/' + id : '/')
     setLane(null)
     navigate(id)
+    setDismissed(false)
     window.scrollTo(0, 0)
   }
   function add(field_id?: string, option_id?: ID) {
+    setDismissed(false)
     setLane({ field_id, option_id })
     requestAnimationFrame(() => {
       const el = document.getElementById('composer')
@@ -308,6 +313,7 @@ export default function App() {
   }
   async function switchView(kind: View) {
     close()
+    setDismissed(false)
     if (
       view !== kind &&
       (await write('/views/' + (parent ?? 'root'), { kind }, 'PUT'))
@@ -386,11 +392,10 @@ export default function App() {
   ))
   const composer = (
     <Composer
-      key={composerKey}
       lane={lane ?? {}}
       cancel={() => {
         setLane(null)
-        reset((n) => n + 1)
+        setDismissed(true)
       }}
       actions={() => show('actions')}
     />
@@ -541,7 +546,15 @@ export default function App() {
             ) : (
               <Board />
             )}
-            {(view === 'list' || (view === 'table' && lane)) && composer}
+            {(view === 'list' || (view === 'table' && lane)) &&
+              (dismissed ? (
+                <button className="btn" onClick={() => add()}>
+                  <Plus size={16} />
+                  {t('הוספה', 'Add')}
+                </button>
+              ) : (
+                composer
+              ))}
           </div>
         </main>
       </div>

@@ -242,3 +242,29 @@
     padding-inline-end: 50px;
   }
 }
+.board-tag[data-color='1'] {
+  --chip: var(--green);
+}
+.board-tag[data-color='2'] {
+  --chip: light-dark(#85570b, #ffce78);
+}
+.board-tag[data-color='3'] {
+  --chip: light-dark(#406096, #abc9f6);
+}
+.board-tag {
+  color: var(--chip, var(--accent));
+  background: color-mix(in srgb, var(--chip, var(--accent)) 13%, var(--card));
+}
+.board-grid:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (width < 795px) {
+  .board-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 555px) {
+  .board-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: 1fr;
+  }
+}
