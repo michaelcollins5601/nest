@@ -1,0 +1,17 @@
+.env*
+.venv/
+__pycache__/
+*.py[cod]
+*.db*
+*.sqlite*
+data/
+backups/
+*.bak
+*.log
+.DS_Store
+node_modules/
+dist/
+playwright-report/
+test-results/
+*.tsbuildinfo
+work/
