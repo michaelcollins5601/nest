@@ -1,0 +1,315 @@
+.field-form {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.field-form h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.field-form p {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.field-form h2 + p {
+  margin-top: -9px;
+}
+.field-form :is(label, legend) {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 550;
+  min-width: 0;
+}
+.field-form .input {
+  width: 100%;
+  font-size: 16px;
+  min-width: 0;
+  font-weight: 400;
+}
+.field-form fieldset {
+  min-width: 0;
+}
+.field-form :disabled {
+  opacity: 0.68;
+}
+.option-edit,
+.field-actions,
+.check-cell,
+.cell,
+.cell-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.option-edit {
+  margin-block: 7px;
+}
+.option-edit label {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.field-form input[type='checkbox'],
+.field-table input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.field-actions {
+  flex-wrap: wrap;
+  justify-content: end;
+}
+.field-form .field-actions button:first-child:nth-last-child(3) {
+  margin-inline-end: auto;
+}
+.field-form [role='alert'],
+.cell-error {
+  color: var(--danger);
+}
+.table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  scroll-padding-inline-start: min(38vw, 270px);
+}
+.field-table {
+  width: 100%;
+  text-align: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.field-table tr {
+  --surface: var(--paper);
+}
+.field-table thead tr {
+  --surface: var(--rail);
+}
+.field-table tbody tr:hover {
+  --surface: color-mix(in srgb, var(--paper) 92%, var(--accent));
+}
+.field-table :is(td, th) {
+  background: var(--surface);
+  text-align: start;
+}
+.field-table td {
+  border-top: 1px solid var(--line);
+}
+.field-table :is(td, th):not(:first-child) {
+  border-inline-start: 1px solid var(--line);
+}
+.field-table :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: min(38vw, 260px);
+}
+.field-table :is(th, td):last-child {
+  width: 50px;
+}
+.field-table th {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 160px;
+}
+.field-table th:first-child {
+  padding-inline: 15px;
+}
+.field-table th:last-child {
+  min-width: 50px;
+}
+.field-table th button {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: flex;
+}
+.field-table th:not(:last-child) button {
+  justify-content: start;
+}
+.field-table th button:hover {
+  background: var(--hover);
+}
+.field-table th bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 190px;
+  min-width: min-content;
+}
+.field-table th svg:last-child:not(:first-child) {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.field-table th[data-kind='checkbox'],
+.field-table th[data-kind='number'] {
+  min-width: 144px;
+}
+.field-table th[data-kind='date'] {
+  min-width: 180px;
+}
+.field-table th[data-kind='text'] {
+  min-width: 205px;
+}
+.field-table .cell {
+  min-height: 52px;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.field-table td:focus-within,
+.field-table th:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.field-table .item-link {
+  justify-content: start;
+  text-align: start;
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-height: 39px;
+  font-weight: 540;
+  padding-inline: 6px;
+  min-width: 0;
+}
+.field-table .item-link:hover {
+  color: var(--accent);
+}
+.field-table .item-link small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.field-table .icon,
+.field-table .item-link svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.field-table .cell-input {
+  border: none;
+  min-width: 0;
+  width: 100%;
+  height: 39px;
+  padding-inline: 6px;
+  background: none;
+  outline: none;
+  font-size: 16px;
+}
+.field-table .cell-input::placeholder {
+  color: var(--muted);
+}
+.field-table .check-cell {
+  margin-inline: auto;
+  position: relative;
+}
+.check-cell .icon {
+  position: absolute;
+  inset-inline-start: 100%;
+  opacity: 0;
+}
+.cell:hover .check-cell .icon,
+.check-cell:focus-within .icon {
+  opacity: 1;
+}
+.cell-error {
+  font-size: 13px;
+  gap: 0;
+  padding: 0 5px 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.field-table .choice {
+  display: flex;
+  position: relative;
+  align-items: center;
+  max-width: 210px;
+  margin-inline: auto;
+  min-width: 0;
+  flex: 1;
+}
+.field-table .choice select {
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 12px;
+  padding-inline-end: 30px;
+  border-radius: 100px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.field-table .choice svg {
+  position: absolute;
+  inset-inline-end: 10px;
+  pointer-events: none;
+}
+.field-table option {
+  background: var(--paper);
+  color: var(--ink);
+}
+.field-table .empty {
+  color: var(--muted);
+}
+.field-table .empty select {
+  font-weight: 400;
+  background: none;
+}
+.field-table .archived {
+  color: var(--muted);
+}
+.field-table .done {
+  color: var(--green);
+}
+.field-table .active {
+  color: var(--accent);
+}
+.field-actions.table-actions {
+  justify-content: space-between;
+  padding-block: 10px;
+  align-items: start;
+}
+.table-actions details {
+  font-size: 14px;
+  color: var(--muted);
+}
+.table-actions summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+@media (max-width: 600px) {
+  .field-table .item-link {
+    font-size: 14px;
+    max-width: 28vw;
+    padding-inline: 2px;
+  }
+  .field-table .item-link svg {
+    display: none;
+  }
+  .field-table .cell {
+    padding-inline: 4px;
+  }
+  .field-table :is(td, th):first-child {
+    width: 38vw;
+    min-width: 38vw;
+  }
+}
+@media (pointer: coarse) {
+  .check-cell .icon {
+    opacity: 1;
+  }
+  .field-table :is(.choice select, .cell-input, .item-link, .icon),
+  .option-edit .icon {
+    min-height: 44px;
+  }
+  .field-table :is(.icon, .choice select),
+  .option-edit .icon {
+    min-width: 44px;
+  }
+}
