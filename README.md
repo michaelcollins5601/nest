@@ -2,6 +2,33 @@
 
 A local, single-user workspace for named items. Enter course names one after another, add a numeric column when you need it, then open a course and arrange its assignments on a board. The outline, table and board share the same items.
 
+## Explore a sample workspace
+
+Seven tasks, four views. Click the festival board to see which team owns each task, or open the list and gallery below. All names and tasks are fictional.
+
+[![Lantern Festival board with two tasks to do, two in progress and three done. Click for the table.](docs/demo/board.png)](docs/demo/table.png)
+
+<details>
+<summary><strong>Table</strong> · Compare teams and statuses here</summary>
+
+![The same seven tasks grouped into rows with status and team columns](docs/demo/table.png)
+
+</details>
+
+<details>
+<summary><strong>List</strong> · See the original task order</summary>
+
+![Festival tasks in capture order, starting with Print event maps](docs/demo/list.png)
+
+</details>
+
+<details>
+<summary><strong>Gallery</strong> · Browse tasks as cards</summary>
+
+![Festival cards showing each task’s status and team](docs/demo/gallery.png)
+
+</details>
+
 **Use main for the complete application.** Milestones 1–5 are integrated. The frontend and backend branches preserve the original milestones 1–3 split. See the [roadmap](docs/plan.md) and [local API](docs/api.md).
 
 ## Run locally
