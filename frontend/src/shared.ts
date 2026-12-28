@@ -1,4 +1,13 @@
-export type Kind = 'text' | 'number' | 'date' | 'checkbox' | 'select' | 'status'
+export type Kind =
+  | 'multi'
+  | 'url'
+  | 'relation'
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'checkbox'
+  | 'select'
+  | 'status'
 export type Option = {
   id: string
   label: string
@@ -7,6 +16,7 @@ export type Option = {
 }
 export type Field = {
   id: string
+  role: 'due' | 'completion' | null
   owner_id: string | null
   label: string
   kind: Kind
@@ -21,7 +31,8 @@ export type Item = {
   parent_id: string | null
   position: number
   trashed_at: string | null
-  values: Record<string, string | number | boolean>
+  progress?: { done: number; total: number }
+  values: Record<string, string | number | boolean | string[]>
 }
 export type Snapshot = {
   can_undo: boolean
@@ -29,13 +40,15 @@ export type Snapshot = {
   revision: number
   items: Item[]
   fields: Field[]
-  views: Record<string, 'list' | 'table' | 'board'>
+  views: Record<string, View>
+  smart_views: Smart[]
 }
 import { createContext, useContext } from 'react'
 export type ID = string | null
-export type View = 'list' | 'board' | 'table'
+export type View = 'gallery' | 'list' | 'board' | 'table'
 export type Context = {
   state: Snapshot
+  paths: Map<string, string>
   parent: ID
   items: Item[]
   fields: Field[]
@@ -64,3 +77,17 @@ export function shade(field: Field, option: Option) {
         : 'active'
   return String(field.options.indexOf(option) % 4)
 }
+
+export type Preset = 'today' | 'week' | 'waiting' | 'urgent'
+export type Rule = {
+  scope: ID
+  preset: Preset
+  field_ids: string[]
+  option_ids: string[]
+  auto_due: boolean
+  hide_done: boolean
+  week_start: number
+  sort: 'date' | 'name'
+  group: 'parent' | 'none'
+}
+export type Smart = { id: string; name: string; rule: Rule }

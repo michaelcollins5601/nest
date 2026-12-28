@@ -115,3 +115,62 @@ test('Themed field menus and calendar in cells and editor', async ({
   await page.locator('.modal').getByText('Save', { exact: true }).click()
   await expect(trigger).toContainText('Set date')
 })
+
+test('Workspace links highlight without shifting in both directions', async ({
+  page,
+}) => {
+  for (const lang of ['he', 'en']) {
+    await page.goto('/')
+    await page.evaluate((lang) => localStorage.setItem('nest-lang', lang), lang)
+    await page.reload()
+    for (const selector of [
+      '.space-name > button:first-child',
+      'nav .workspace-home',
+    ]) {
+      const link = page.locator(selector)
+      await page.mouse.move(5, 5)
+      await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      const box = await link.boundingBox()
+      await link.hover()
+      await expect(link).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      expect(await link.boundingBox()).toEqual(box)
+      await link.click()
+      await expect(page).toHaveURL(/\/$/)
+    }
+  }
+})
+
+test('Empty Hebrew controls start on the right and switch with typed content', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const line = page.locator('#composer')
+  await expect(line).toHaveCSS('direction', 'rtl')
+  await line.fill('דוגמה')
+  await line.press('Enter')
+  await page.locator('main .tree-name').filter({ hasText: 'דוגמה' }).click()
+  await page.locator('h1 button').click()
+  await expect(page.locator('dialog textarea')).toHaveCSS('direction', 'rtl')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-view="table"]').click()
+  await page.getByRole('button', { name: 'הוספת שדה', exact: true }).click()
+  const field = page.getByPlaceholder('למשל, נקודות זכות')
+  await expect(field).toHaveCSS('direction', 'rtl')
+  await expect(field).toHaveCSS('text-align', 'start')
+  await field.fill('Credits')
+  await expect(field).toHaveCSS('direction', 'ltr')
+  await field.fill('נקודות זכות')
+  await expect(field).toHaveCSS('direction', 'rtl')
+  await field.clear()
+  await page.locator('dialog select').first().selectOption('select')
+  await expect(page.locator('.option-edit input').first()).toHaveCSS(
+    'direction',
+    'rtl',
+  )
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
+  await expect(page.locator('dialog input').first()).toHaveCSS(
+    'direction',
+    'rtl',
+  )
+})

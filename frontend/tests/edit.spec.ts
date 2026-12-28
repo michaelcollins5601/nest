@@ -61,3 +61,53 @@ test('Pencil edits a single item across the tree, table, board and sidebar', asy
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(main.locator('.board-card')).toContainText('Final name')
 })
+
+test('Emoji picker saves and clears the same icon across views and search', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  await page.goto('/')
+  const main = page.locator('main')
+  const dialog = page.locator('dialog:visible')
+  const line = page.locator('#composer')
+  const switchTo = (view: string) =>
+    page.locator('[data-view="' + view + '"]').click()
+  const save = dialog.getByRole('button', { name: 'Save', exact: true })
+  const edit = main.locator('.surface .edit-item')
+  const icon = dialog.getByLabel('Icon', { exact: true })
+  await switchTo('list')
+  await line.fill('Icon collection')
+  await line.press('Enter')
+  await main.getByText('Icon collection', { exact: true }).click()
+  await line.fill('Icon sample')
+  await line.press('Enter')
+  await edit.click()
+  await icon.click()
+  await dialog.getByRole('button', { name: '🚀' }).click()
+  await expect(icon).toHaveValue('🚀')
+  await save.click()
+  await expect(main.locator('.tree-row')).toContainText('🚀')
+  await page.reload()
+  await expect(main.locator('.tree-row')).toContainText('🚀')
+  for (const [view, selector] of [
+    ['table', '.item-link'],
+    ['board', '.board-card'],
+    ['gallery', '.gallery-card'],
+  ]) {
+    await switchTo(view)
+    await expect(main.locator(selector)).toContainText('🚀')
+  }
+  await page.keyboard.press('Control+k')
+  await dialog.getByLabel('Search by name').fill('Icon sample')
+  await expect(dialog.locator('.result')).toContainText('🚀')
+  await page.keyboard.press('Escape')
+  await edit.click()
+  await icon.click()
+  await dialog.getByRole('button', { name: 'Clear icon' }).click()
+  await expect(icon).toHaveValue('')
+  await save.click()
+  await expect(main.locator('.gallery-card')).not.toContainText('🚀')
+  await page.reload()
+  await expect(main.locator('.gallery-card')).toContainText('Icon sample')
+  await expect(main.locator('.gallery-card')).not.toContainText('🚀')
+})

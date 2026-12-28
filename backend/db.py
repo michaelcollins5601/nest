@@ -66,4 +66,37 @@ def snapshot(db):
             id=row["id"], label=row["label"], is_done=bool(row["is_done"]),
             archived=bool(row["archived"])))
     views = dict(db.execute("SELECT owner_key, kind FROM views"))
-    return dict(revision=revision(db), items=items, fields=list(fields.values()), views=views)
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 5:
+        for uid, fid, target in db.execute(
+                "SELECT source_id,field_id,target_id FROM relations ORDER BY position"):
+            by_id[uid]["values"].setdefault(fid, []).append(target)
+        _progress(by_id, fields.values())
+    smart_views = []
+    if version >= 6:
+        smart_views = [dict(id=uid, name=name, rule=json.loads(rule)) for uid, name, rule
+                       in db.execute("SELECT id,name,rule FROM smart_views ORDER BY rowid")]
+    return dict(revision=revision(db), items=items, fields=list(fields.values()),
+                views=views, smart_views=smart_views)
+
+
+def _progress(items, fields):
+    """Only count direct children of owners with an explicit completion field."""
+    completion = {}
+    for field in fields:
+        owner = field["owner_id"]
+        if not owner or field["archived"] or field["role"] != "completion":
+            continue
+        done = {True} if field["kind"] == "checkbox" else {
+            o["id"] for o in field["options"] if o["is_done"] and not o["archived"]}
+        if done and not items[owner]["trashed_at"]:
+            completion[owner] = (field["id"], done)
+    for child in items.values():
+        owner = child["parent_id"]
+        if child["trashed_at"] or owner not in completion:
+            continue
+        fid, done = completion[owner]
+        progress = items[owner].setdefault("progress", {"done": 0, "total": 0})
+        progress["total"] += 1
+        if child["values"].get(fid) in done:
+            progress["done"] += 1

@@ -1,3 +1,5 @@
+import IconPicker from './IconPicker'
+import { Many, RichValue } from './RichValue'
 import DatePicker from './DatePicker'
 import { shade } from '../shared'
 import { useState } from 'react'
@@ -12,18 +14,30 @@ import {
 import { useNest, type Item, type ID, type Field } from '../shared'
 import './editor.css'
 
-type Value = string | number | boolean | null
+type Value = string[] | string | number | boolean | null
 function FieldControl({
+  itemId,
   field,
   value,
   change,
 }: {
+  itemId: string
   field: Field
   value: Value
   change: (v: Value) => void
 }) {
   const { t } = useNest()
   const props = { className: 'input', 'aria-label': field.label }
+  if (field.kind === 'multi' || field.kind === 'relation')
+    return (
+      <Many
+        field={field}
+        label={field.label}
+        itemId={itemId}
+        value={Array.isArray(value) ? value : []}
+        change={change}
+      />
+    )
   if (field.kind === 'date')
     return (
       <DatePicker
@@ -76,8 +90,10 @@ function FieldControl({
     <input
       {...props}
       type={field.kind}
+      pattern={field.kind === 'url' ? '[Hh][Tt][Tt][Pp][Ss]?://.+' : undefined}
       step={field.kind === 'number' ? 'any' : undefined}
       dir="auto"
+      placeholder=" "
       value={String(value ?? '')}
       onChange={(e) => change(e.target.value || null)}
     />
@@ -176,23 +192,14 @@ export default function ItemMenu({
                 autoFocus
                 required
                 dir="auto"
+                placeholder=" "
                 className="input"
                 value={name}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => rename(e.target.value)}
               />
             </label>
-            <label>
-              {t('אייקון', 'Icon')}
-              <input
-                dir="auto"
-                className="input icon-input"
-                maxLength={16}
-                value={icon}
-                onChange={(e) => setIcon(e.target.value)}
-                placeholder="📁"
-              />
-            </label>
+            <IconPicker value={icon} change={setIcon} />
           </div>
           <label>
             {t('הערות', 'Notes')}
@@ -207,14 +214,15 @@ export default function ItemMenu({
             />
           </label>
           {active.map((f) => (
-            <label className="edit-property" key={f.id}>
+            <div className="edit-property" key={f.id}>
               <bdi>{f.label}</bdi>
               <FieldControl
+                itemId={x.id}
                 field={f}
                 value={f.id in draft ? draft[f.id] : (x.values[f.id] ?? null)}
                 change={(v) => setDraft((prev) => ({ ...prev, [f.id]: v }))}
               />
-            </label>
+            </div>
           ))}
           <div className="edit-save">
             <button className="btn" onClick={close} type="button">
@@ -296,11 +304,9 @@ export default function ItemMenu({
         </div>
         {!!old.length && <h3>{t('שדות קודמים', 'Previous fields')}</h3>}
         {old.map((f) => (
-          <p key={f.id}>
-            {f.label} ·{' '}
-            {f.options.find((o) => o.id === x.values[f.id])?.label ??
-              String(x.values[f.id])}
-          </p>
+          <div key={f.id}>
+            {f.label} · <RichValue item={x} field={f} />
+          </div>
         ))}
         <button className="btn danger" onClick={() => act('/trash', {})}>
           <Trash2 size={16} />

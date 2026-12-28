@@ -1,3 +1,5 @@
+import { Many, LinkValue } from './RichValue'
+import { Tags, Link2, Network } from 'lucide-react'
 import DatePicker from './DatePicker'
 import { shade } from '../shared'
 import { EditItemButton } from './ItemMenu'
@@ -20,6 +22,9 @@ import { useNest, type Item, type Field } from '../shared'
 import './fields.css'
 
 const kinds = {
+  multi: Tags,
+  url: Link2,
+  relation: Network,
   number: Hash,
   text: Type,
   date: CalendarDays,
@@ -27,7 +32,7 @@ const kinds = {
   select: ListFilter,
   checkbox: SquareCheck,
 }
-type Value = string | boolean | number | null
+type Value = string[] | string | boolean | number | null
 
 function Cell({ item, field }: { item: Item; field?: Field }) {
   const { t, write, open, childrenOf } = useNest()
@@ -122,6 +127,18 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
         </>
       )
     }
+    if (field?.kind === 'multi' || field?.kind === 'relation')
+      return (
+        <Many
+          label={label}
+          itemId={item.id}
+          field={field}
+          value={Array.isArray(value) ? value : []}
+          disabled={pending}
+          change={commit}
+          links
+        />
+      )
     if (field?.kind === 'date')
       return (
         <DatePicker
@@ -204,6 +221,9 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
       <input
         aria-label={label}
         type={field?.kind ?? 'text'}
+        pattern={
+          field?.kind === 'url' ? '[Hh][Tt][Tt][Pp][Ss]?://.+' : undefined
+        }
         autoFocus={!field}
         step={field?.kind === 'number' ? 'any' : undefined}
         className="cell-input"
@@ -228,7 +248,12 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
   }
   return (
     <td>
-      <div className="cell">{control()}</div>
+      <div className="cell">
+        {control()}
+        {field?.kind === 'url' && (
+          <LinkValue iconOnly value={String(saved ?? '')} />
+        )}
+      </div>
       {(failed || invalid) && (
         <div className="cell-error" role="alert">
           <span>

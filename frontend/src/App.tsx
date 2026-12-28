@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  ListFilter,
+  Images,
   Undo2,
   Redo2,
   ChevronLeft,
@@ -40,6 +42,8 @@ import { Composer, Outline, type Lane } from './features/Outline'
 import FieldEditor from './features/FieldEditor'
 import Board from './features/Board'
 import Table from './features/Table'
+import Gallery from './features/Gallery'
+import SmartView from './features/SmartView'
 type Popup =
   | 'settings'
   | 'trash'
@@ -48,7 +52,9 @@ type Popup =
   | { field: Field | undefined }
   | { item: Item }
 const locationID = () =>
-  location.pathname.match(/^\/items\/([a-f0-9-]+)$/)?.[1] ?? null
+  location.pathname.match(/^\/smart\/[a-z0-9-]+$/)
+    ? 'smart:' + location.pathname.slice(7)
+    : (location.pathname.match(/^\/items\/([a-f0-9-]+)$/)?.[1] ?? null)
 const compact = () => matchMedia('(max-width:899px)').matches
 function Modal({
   children,
@@ -122,13 +128,17 @@ export default function App() {
   for (const [id, path] of paths)
     for (const item of childrenOf(id))
       paths.set(item.id, path + ' / ' + item.name)
+  const smartKey = route?.startsWith('smart:') ? route.slice(6) : null
   const parent = route && paths.has(route) ? route : null
   const trail: Item[] = []
   for (let id = parent; id; id = index.get(id)?.parent_id ?? null)
     trail.unshift(index.get(id)!)
   const current = trail.at(-1)
   const view = state?.views[parent ?? 'root'] || 'list'
-  const title = current?.name ?? home
+  const title = smartKey
+    ? (state?.smart_views.find((v) => v.id === smartKey)?.name ??
+      t('תצוגות חכמות', 'Smart views'))
+    : (current?.name ?? home)
   useEffect(() => {
     document.title = title + ' · Nest'
   }, [title])
@@ -203,7 +213,15 @@ export default function App() {
       { focus: document.activeElement?.id, top: scrollY },
       '',
     )
-    history.pushState({}, '', id ? '/items/' + id : '/')
+    history.pushState(
+      {},
+      '',
+      id?.startsWith('smart:')
+        ? '/smart/' + id.slice(6)
+        : id
+          ? '/items/' + id
+          : '/',
+    )
     setLane(null)
     navigate(id)
     setDismissed(false)
@@ -289,6 +307,7 @@ export default function App() {
       ['list', List, t('רשימה', 'List')],
       ['table', Table2, t('טבלה', 'Table')],
       ['board', Columns3, t('לוח', 'Board')],
+      ['gallery', Images, t('גלריה', 'Gallery')],
     ] as const
   ).map(([key, Icon, label]) => (
     <button
@@ -315,6 +334,7 @@ export default function App() {
     <Workspace.Provider
       value={{
         state,
+        paths,
         parent,
         t,
         he,
@@ -363,6 +383,14 @@ export default function App() {
                 {t('חיפוש', 'Search')}
                 <kbd>⌘ K</kbd>
               </button>
+              <button
+                className="smart-link"
+                aria-pressed={!!smartKey}
+                onClick={() => open('smart:today')}
+              >
+                <ListFilter size={17} />
+                {t('תצוגות חכמות', 'Smart views')}
+              </button>
               <div className="space-name">
                 <button onClick={() => open(null)}>
                   <LayoutGrid size={17} />
@@ -407,7 +435,15 @@ export default function App() {
                 <PanelRight size={19} />
               </button>
             )}
-            <button onClick={() => open(null)}>{home}</button>
+            <button className="workspace-home" onClick={() => open(null)}>
+              {home}
+            </button>
+            {smartKey && (
+              <>
+                <Next size={16} />
+                {t('תצוגות חכמות', 'Smart views')}
+              </>
+            )}
             {trail.map((x) => (
               <span key={x.id}>
                 <Next size={14} />
@@ -438,52 +474,62 @@ export default function App() {
             </div>
           </nav>
           {!popup && warning}
-          <div className="heading">
-            <span className="emblem">
-              {current?.icon || (current ? <Folder /> : <Layers />)}
-            </span>
-            <h1 dir="auto">
-              {current ? (
-                <button onClick={() => menu(current)}>{title}</button>
-              ) : (
-                title
-              )}
-            </h1>
-            {current && <EditItemButton item={current} />}
-            <button
-              className="btn primary new"
-              data-testid="new"
-              onClick={() => add()}
-            >
-              <Plus size={19} />
-              {t('פריט חדש', 'New item')}
-            </button>
-          </div>
-          {current?.note && (
-            <p className="page-note" dir="auto">
-              {current.note}
-            </p>
-          )}
-          <div className="tabs">{tabs}</div>
-          <div key={parent ?? 'root'} className="surface">
-            {view === 'board' && lane && composer}
-            {view === 'list' ? (
-              <Outline />
-            ) : view === 'table' ? (
-              <Table />
-            ) : (
-              <Board />
-            )}
-            {(view === 'list' || (view === 'table' && lane)) &&
-              (dismissed ? (
-                <button className="btn" onClick={() => add()}>
-                  <Plus size={16} />
-                  {t('הוספה', 'Add')}
+          {smartKey ? (
+            <SmartView key={smartKey} viewKey={smartKey} />
+          ) : (
+            <>
+              {' '}
+              <div className="heading">
+                <span className="emblem">
+                  {current?.icon || (current ? <Folder /> : <Layers />)}
+                </span>
+                <h1 dir="auto">
+                  {current ? (
+                    <button onClick={() => menu(current)}>{title}</button>
+                  ) : (
+                    title
+                  )}
+                </h1>
+                {current && <EditItemButton item={current} />}
+                <button
+                  className="btn primary new"
+                  data-testid="new"
+                  onClick={() => add()}
+                >
+                  <Plus size={19} />
+                  {t('פריט חדש', 'New item')}
                 </button>
-              ) : (
-                composer
-              ))}
-          </div>
+              </div>
+              {current?.note && (
+                <p className="page-note" dir="auto">
+                  {current.note}
+                </p>
+              )}
+              <div className="tabs">{tabs}</div>
+              <div key={parent ?? 'root'} className="surface">
+                {view === 'board' && lane && composer}
+                {view === 'list' ? (
+                  <Outline />
+                ) : view === 'table' ? (
+                  <Table />
+                ) : view === 'gallery' ? (
+                  <Gallery />
+                ) : (
+                  <Board />
+                )}
+                {(view === 'list' ||
+                  ((view === 'table' || view === 'gallery') && lane)) &&
+                  (dismissed ? (
+                    <button className="btn" onClick={() => add()}>
+                      <Plus size={16} />
+                      {t('הוספה', 'Add')}
+                    </button>
+                  ) : (
+                    composer
+                  ))}
+              </div>
+            </>
+          )}{' '}
         </main>
       </div>
       {popup && (

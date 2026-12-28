@@ -13,6 +13,8 @@ _KEYS = {
     "options": ("id",),
     "item_values": ("item_id", "field_id"),
     "views": ("owner_key",),
+    "relations": ("source_id", "field_id", "target_id"),
+    "smart_views": ("id",),
 }
 
 
@@ -76,6 +78,11 @@ def step(conn, redo: bool):
         # Get identifiers only from the live schema. Updating rows in place
         # retains the field ordering supplied by SQLite's rowid.
         columns = [col[1] for col in conn.execute(f"PRAGMA table_info({table})")]
+        # A v4 field edit in existing history predates the optional role column.
+        if table == "fields":
+            for pair in delta[table]:
+                if pair[redo] is not None:
+                    pair[redo].setdefault("role", None)
         updates = ", ".join(f"{col}=excluded.{col}" for col in columns if col not in keys)
         placeholders = ", ".join("?" for _ in columns)
         conn.executemany(

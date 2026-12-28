@@ -111,7 +111,7 @@ class Details(Payload):
     name: Label | None = None
     note: str | None = None
     icon: Annotated[str, StringConstraints(max_length=16)] | None = None
-    values: dict[str, str | int | float | bool | None] = {}
+    values: dict[str, str | int | float | bool | list[str] | None] = {}
 
 
 def edit(db, uid, body):

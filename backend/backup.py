@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import Field
 
-from . import db, fields
+from . import db, fields, queries
 from .items import Label, Payload
 
 
@@ -43,7 +43,9 @@ def daily(path: Path) -> Path:
 
 def export(conn: sqlite3.Connection) -> dict:
     snapshot = db.snapshot(conn)
-    return dict(format="nest", version=1, items=snapshot["items"],
+    for item in snapshot["items"]:
+        item.pop("progress", None)
+    return dict(smart_views=snapshot["smart_views"], format="nest", version=1, items=snapshot["items"],
                 fields=snapshot["fields"], views=snapshot["views"])
 
 
@@ -58,7 +60,7 @@ class Item(Payload):
     trashed_at: str | None
     note: str
     icon: Annotated[str, Field(max_length=16)]
-    values: dict[ID, str | int | float | bool]
+    values: dict[ID, str | int | float | bool | list[str]]
 
 
 class Option(Payload):
@@ -72,9 +74,16 @@ class Column(Payload):
     id: ID
     owner_id: ID | None
     label: Label
-    kind: Literal["text", "number", "date", "checkbox", "select", "status"]
+    kind: fields.Kind
+    role: fields.Role | None = None
     archived: bool
     options: list[Option]
+
+
+class Saved(Payload):
+    id: ID
+    name: Label
+    rule: dict
 
 
 class Document(Payload):
@@ -82,7 +91,8 @@ class Document(Payload):
     version: Annotated[int, Field(ge=1, le=1)]
     items: list[Item]
     fields: list[Column]
-    views: dict[str, Literal["list", "table", "board"]]
+    views: dict[str, Literal["list", "table", "board", "gallery"]]
+    smart_views: list[Saved] = Field(default_factory=list)
 
 
 def _ordered(items):
@@ -114,15 +124,22 @@ def _insert(conn, doc):
     """, ((x.id, x.parent_id, x.name, x.position, x.trashed_at, x.note, x.icon)
           for x in _ordered(doc.items)))
     by_id = {}
+    completion = set()
     for f in doc.fields:
-        if f.kind in ("select", "status"):
+        if not fields.valid_role(f.kind, f.role):
+            raise ValueError("Incompatible role")
+        if f.role == "completion" and not f.archived:
+            if f.owner_id in completion:
+                raise ValueError("Ambiguous completion field")
+            completion.add(f.owner_id)
+        if f.kind in fields.CHOICES:
             labels = [o.label.lower() for o in f.options if not o.archived]
             if not labels or len(set(labels)) != len(labels):
                 raise ValueError("Invalid choices")
         elif f.options:
             raise ValueError("Unexpected options")
-        conn.execute("INSERT INTO fields(id,owner_id,label,kind,archived) VALUES(?,?,?,?,?)",
-                     (f.id, f.owner_id, f.label, f.kind, f.archived))
+        conn.execute("INSERT INTO fields(id,owner_id,label,kind,archived,role) VALUES(?,?,?,?,?,?)",
+                     (f.id, f.owner_id, f.label, f.kind, f.archived, f.role))
         conn.executemany("""
             INSERT INTO options(id,field_id,label,position,is_done,archived)
             VALUES(?,?,?,?,?,?)
@@ -134,7 +151,15 @@ def _insert(conn, doc):
     for item in doc.items:
         for field_id, val in item.values.items():
             column = by_id[field_id]
-            if column.kind in ("status", "select"):
+            if column.kind in ("relation", "multi"):
+                if not isinstance(val, list) or not val or len(val) != len(set(val)):
+                    raise ValueError("Expected distinct IDs")
+                if column.kind == "relation":
+                    fields.insert_links(conn, item.id, field_id, val)
+                    continue
+                if not set(val).issubset(o.id for o in column.options):
+                    raise ValueError("Missing option")
+            elif column.kind in ("status", "select"):
                 if not any(o.id == val for o in column.options):
                     raise ValueError("Missing option")
             elif not fields.valid(conn, {"kind": column.kind}, val):
@@ -145,6 +170,13 @@ def _insert(conn, doc):
     if not owners.issuperset(doc.views):
         raise ValueError("Unknown view owner")
     conn.executemany("INSERT INTO views VALUES(?,?)", doc.views.items())
+    if doc.smart_views:
+        state = db.snapshot(conn)
+        for view in doc.smart_views:
+            rule = queries.Rule.model_validate(view.rule)
+            queries.validate(state, rule)
+            conn.execute("INSERT INTO smart_views VALUES(?,?,?)",
+                         (view.id, view.name, rule.model_dump_json()))
 
 
 def restore(conn: sqlite3.Connection, payload: dict):
@@ -161,6 +193,6 @@ def restore(conn: sqlite3.Connection, payload: dict):
     except (KeyError, ValueError, OverflowError, sqlite3.IntegrityError):
         raise HTTPException(422, "Invalid Nest backup") from None
 
-    for table in ("history", "views", "item_values", "options", "fields", "items"):
+    for table in ("history", "smart_views", "relations", "views", "item_values", "options", "fields", "items"):
         conn.execute(f"DELETE FROM {table}")
     _insert(conn, doc)

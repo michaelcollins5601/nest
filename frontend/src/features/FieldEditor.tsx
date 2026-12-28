@@ -20,21 +20,24 @@ export default function FieldEditor({
   const { t, state, parent, items, write, busy } = useNest()
   const [name, setName] = useState(field?.label ?? '')
   const [kind, setKind] = useState<Kind>(field?.kind ?? 'text')
+  const [role, setRole] = useState<Field['role']>(field?.role ?? null)
+  const savedChoices = field?.options.length ? field.options : undefined
   const [choices, setChoices] = useState<
-    Record<'select' | 'status', DraftOption[]>
+    Record<'multi' | 'select' | 'status', DraftOption[]>
   >({
-    status:
-      field?.kind === 'status'
-        ? field.options
-        : [
-            newOption(t('לביצוע', 'To do')),
-            newOption(t('בתהליך', 'In progress')),
-            newOption(t('הושלם', 'Done'), true),
-          ],
-    select: field?.kind === 'select' ? field.options : [newOption()],
+    status: savedChoices ?? [
+      newOption(t('לביצוע', 'To do')),
+      newOption(t('בתהליך', 'In progress')),
+      newOption(t('הושלם', 'Done'), true),
+    ],
+    multi: savedChoices ?? [newOption()],
+    select: savedChoices ?? [newOption()],
   })
   const [failed, setFailed] = useState(false)
   const kinds: Record<Kind, string> = {
+    multi: t('בחירה מרובה', 'Multi-select'),
+    url: t('כתובת אינטרנט', 'URL'),
+    relation: t('קישור לפריטים', 'Related items'),
     text: t('טקסט', 'Text'),
     number: t('מספר', 'Number'),
     date: t('תאריך', 'Date'),
@@ -43,19 +46,35 @@ export default function FieldEditor({
     status: t('סטטוס', 'Status'),
   }
   const options =
-    kind === 'select' || kind === 'status' ? choices[kind] : undefined
+    kind === 'multi' || kind === 'select' || kind === 'status'
+      ? choices[kind]
+      : undefined
   const active = options?.filter((o) => !o.archived)
   const owner =
     state.items.find((i) => i.id === parent)?.name ??
     t('המרחב שלי', 'My workspace')
   const labels = active?.map((o) => o.label.trim().toLowerCase())
-  const error = !labels
-    ? null
-    : !labels.length
-      ? t('נדרשת לפחות אפשרות פעילה אחת', 'Keep at least one active option')
-      : labels.length !== new Set(labels).size
-        ? t('לכל אפשרות נדרש שם שונה', 'Use a different name for each option')
-        : null
+  const incompatible =
+    field &&
+    field.kind !== kind &&
+    state.items.some((item) => item.values[field.id] != null) &&
+    !(
+      ['select', 'status'].includes(field.kind) &&
+      ['select', 'status', 'multi', 'text'].includes(kind)
+    ) &&
+    !(field.kind === 'multi' && kind === 'text')
+  const error = incompatible
+    ? t(
+        'הערכים הקיימים אינם מתאימים לסוג הזה. יש לבחור סוג אחר או לנקות את הערכים תחילה.',
+        'Existing values cannot be converted to this type. Choose another type or clear the values first.',
+      )
+    : !labels
+      ? null
+      : !labels.length
+        ? t('נדרשת לפחות אפשרות פעילה אחת', 'Keep at least one active option')
+        : labels.length !== new Set(labels).size
+          ? t('לכל אפשרות נדרש שם שונה', 'Use a different name for each option')
+          : null
 
   function update(next: DraftOption[]) {
     setChoices({ ...choices, [kind]: next })
@@ -67,8 +86,14 @@ export default function FieldEditor({
     if (busy) return
     setFailed(false)
     const values = {
+      kind,
+      role,
       label: name.trim(),
-      options: options?.map((o) => ({ ...o, label: o.label.trim() })),
+      options: options?.map((o) => ({
+        ...o,
+        is_done: kind === 'status' && o.is_done,
+        label: o.label.trim(),
+      })),
     }
     const result = field
       ? await write(
@@ -76,7 +101,7 @@ export default function FieldEditor({
           archive ? { archived: true } : values,
           'PATCH',
         )
-      : await write('/fields', { ...values, owner_id: parent, kind })
+      : await write('/fields', { ...values, owner_id: parent })
     if (result) close()
     else setFailed(true)
   }
@@ -112,8 +137,18 @@ export default function FieldEditor({
         <select
           className="input"
           value={kind}
-          disabled={!!field}
-          onChange={(ev) => setKind(ev.target.value as Kind)}
+          onChange={(ev) => {
+            const next = ev.target.value as Kind
+            setFailed(false)
+            if (
+              options &&
+              field &&
+              ['select', 'status', 'multi'].includes(next)
+            )
+              setChoices({ ...choices, [next]: options })
+            setRole(next === field?.kind ? field.role : null)
+            setKind(next)
+          }}
         >
           {Object.entries(kinds).map(([key, label]) => (
             <option key={key} value={key}>
@@ -122,6 +157,36 @@ export default function FieldEditor({
           ))}
         </select>
       </label>
+      {['status', 'date', 'checkbox'].includes(kind) && (
+        <label className="role-choice">
+          <input
+            type="checkbox"
+            checked={!!role}
+            onChange={(ev) =>
+              setRole(
+                ev.target.checked
+                  ? kind === 'date'
+                    ? 'due'
+                    : 'completion'
+                  : null,
+              )
+            }
+          />
+          {kind === 'date'
+            ? t('שימוש כתאריך יעד', 'Use as due date')
+            : t('שימוש לסימון השלמה', 'Use for completion')}
+        </label>
+      )}
+      {role === 'completion' &&
+        kind === 'status' &&
+        !active?.some((o) => o.is_done) && (
+          <p role="alert">
+            {t(
+              'יש לסמן לפחות אפשרות אחת כהושלמה',
+              'Mark at least one active option as done',
+            )}
+          </p>
+        )}
       {options && (
         <fieldset>
           <legend>{t('אפשרויות', 'Options')}</legend>
@@ -136,6 +201,7 @@ export default function FieldEditor({
                 <input
                   className="input"
                   dir="auto"
+                  placeholder=" "
                   aria-label={t('אפשרות', 'Option') + ' ' + (i + 1)}
                   value={o.label}
                   required
@@ -214,7 +280,15 @@ export default function FieldEditor({
         <button
           className="btn primary"
           type="submit"
-          disabled={busy || !name.trim() || !!error || labels?.includes('')}
+          disabled={
+            (role === 'completion' &&
+              kind === 'status' &&
+              !active?.some((o) => o.is_done)) ||
+            busy ||
+            !name.trim() ||
+            !!error ||
+            labels?.includes('')
+          }
         >
           {t('שמירה', 'Save')}
         </button>

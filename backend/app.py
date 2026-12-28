@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import date
 from contextlib import closing
 from uuid import uuid4
 import re
@@ -9,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, fields, items, views, history, backup
+from . import db, fields, items, views, history, backup, queries
 
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -33,7 +34,7 @@ def create_app(db_path: Path) -> FastAPI:
                 return error(403, "Invalid origin")
             if request.headers.get("content-type", "").split(";")[0] != "application/json":
                 return error(415, "JSON required")
-            if "if-match" not in request.headers:
+            if request.url.path != "/api/query" and "if-match" not in request.headers:
                 return error(428, "If-Match required")
         response = await call_next(request)
         if request.url.path.startswith("/api/"):
@@ -150,6 +151,24 @@ def create_app(db_path: Path) -> FastAPI:
     @app.put("/api/views/{owner_key}")
     def remember(request: Request, owner_key: str, body: views.View):
         return mutate(request, lambda c: views.set_view(c, owner_key, body.kind, body.lang))
+
+    @app.post("/api/query")
+    def query(rule: queries.Rule):
+        with db.transaction(db_path) as conn:
+            data = db.snapshot(conn)
+            return {"revision": data["revision"], "matches": queries.run(data, rule, date.today())}
+
+    @app.post("/api/smart")
+    def create_smart(request: Request, body: views.Saved):
+        return mutate(request, lambda c: views.store(c, db.snapshot(c), body))
+
+    @app.put("/api/smart/{uid}")
+    def update_smart(request: Request, uid: str, body: views.Saved):
+        return mutate(request, lambda c: views.store(c, db.snapshot(c), body, uid))
+
+    @app.delete("/api/smart/{uid}")
+    def delete_smart(request: Request, uid: str):
+        return mutate(request, lambda c: views.remove(c, uid))
 
     @app.post("/api/board/drop")
     def drop(request: Request, body: views.Drop):

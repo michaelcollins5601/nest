@@ -1,4 +1,4 @@
-# Nest M1–3 wire contract
+# Nest local wire contract
 
 All routes under /api. GET /state and every successful mutation return the entire snapshot as JSON. Write If-Match as plain decimal revision. Errors have detail string. Null owner_id and parent_id refer to root. Browser preferences (including current status grouping) are local. Server stores last view via PUT /views/{owner_id or root} with {kind}. POST /items allows optional client-supplied id (UUID for uncertainty) and optional field_id, option_id for lane create. POST /items/{id}/trash and /restore with {}. PATCH /items/{id} {name}. POST /items/{id}/move {parent_id,before_id}. POST /board/drop {item_id,field_id,option_id,before_id} nullable option_id and before_id. PUT /items/{id}/values/{field_id} {value}, null clears. POST /fields {owner_id,label,kind,options?:[{label,is_done?:boolean}]}, PATCH /fields/{id} {label?,archived?,options?:[{id?,label,is_done?,archived?}]} (include all prior options when editing options). Item values reference option ID string. GET /state shape:
 
@@ -10,10 +10,18 @@ type Item={id:string,name:string,parent_id:string|null,position:number,trashed_a
 type Snapshot={revision:number,items:Item[],fields:Field[],views:Record<string,'list'|'table'|'board'>}
 ```
 
-Include ALL items including trash (trashed_at on independent trash marks only). Use key 'root' for root view. Server DOES NOT auto-create a status field, UI will POST if needed. NEST_DB_PATH and NEST_PORT env overrides for testing. Serve frontend/dist including history fallback.
+Include ALL items including trash (trashed_at on independent trash marks only). Use key 'root' for root view. NEST_DB_PATH and NEST_PORT env overrides for testing. Serve frontend/dist including history fallback.
 
 ## Milestone 4
 
 Items now include note and icon strings. PATCH /items/{id} accepts name, icon (up to 16 characters), note and values keyed by field ID. Changes apply atomically. PUT /views/{owner} accepts optional lang (he or en) and creates the initial status field together with Board when absent. Snapshots add can_undo and can_redo. POST /undo and /redo use the usual If-Match revision and an empty JSON object.
 
 GET /search?q= returns results with id, icon and a path array. GET /export returns a Nest version 1 JSON document. POST /import takes {confirm:true,data:document} with If-Match and returns the updated snapshot. Replacement resets history.
+
+## Milestone 5
+
+PUT /views/{owner} also accepts gallery. Fields now support multi (array of option IDs), relation (array of target item IDs) and url (absolute HTTP or HTTPS). PATCH /fields/{id} accepts kind and role. A role is null, due for dates, or completion for a checkbox or status. Items with an explicit completion field and visible children expose computed progress with done and total counts. Conversion checks the whole column including retained and trashed values.
+
+POST /query is read-only and accepts a JSON rule without If-Match. It returns revision and matches, each with an id and an optional date (null when absent). Dates use the server's local calendar. A rule has a preset (today, week, waiting, urgent), optional scope (ancestor item ID), field_ids, option_ids, auto_due, hide_done, week_start (0 for Sunday through 6 for Saturday), sort (date or name) and group (parent or none). With auto_due enabled and no explicit field IDs, date presets use due roles. Option presets match any selected option in the mapped fields.
+
+POST /smart and PUT /smart/{id} take name and rule. DELETE /smart/{id} removes a view. Use If-Match for these operations. Snapshots and exported files include smart_views with id, name and rule. Older files default to an empty list.

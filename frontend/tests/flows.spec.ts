@@ -35,6 +35,12 @@ test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
     .getByRole('button', { name: 'Algorithms', exact: true })
     .press('F2')
   await page.locator('.rename').press('Tab')
+  expect(
+    await page
+      .locator('main [data-depth="1"] .tree-name')
+      .first()
+      .evaluate((el) => getComputedStyle(el, '::before').content),
+  ).toBe('none')
   await expect(page.locator('main [data-depth="1"]')).toContainText(
     'Algorithms',
   )

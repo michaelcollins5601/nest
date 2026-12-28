@@ -3,11 +3,17 @@ import json
 import math
 from typing import Literal
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from pydantic import Field
 
 from .items import Label, Payload, path
+
+
+Kind = Literal["text", "number", "date", "checkbox", "select", "status", "url", "multi", "relation"]
+Role = Literal["completion", "due"]
+CHOICES = ("select", "status", "multi")
 
 
 class Option(Payload):
@@ -20,18 +26,21 @@ class Option(Payload):
 class NewField(Payload):
     owner_id: str | None = None
     label: Label
-    kind: Literal["text", "number", "date", "checkbox", "select", "status"]
+    kind: Kind
+    role: Role | None = None
     options: list[Option] = Field(default_factory=list)
 
 
 class EditField(Payload):
+    kind: Kind | None = None
+    role: Role | None = None
     label: Label | None = None
     archived: bool | None = None
     options: list[Option] | None = None
 
 
 class Cell(Payload):
-    value: str | int | float | bool | None
+    value: str | int | float | bool | list[str] | None
 
 
 def get_field(db, field_id):
@@ -42,9 +51,9 @@ def get_field(db, field_id):
 
 
 def save_options(db, field_id, kind, options):
-    if kind not in ("select", "status"):
+    if kind not in CHOICES:
         if options:
-            raise HTTPException(422, "Only select and status fields have options")
+            raise HTTPException(422, "This field type cannot have options")
         return
     labels = [option.label.lower() for option in options if not option.archived]
     if not labels or len(labels) != len(set(labels)):
@@ -64,21 +73,83 @@ def save_options(db, field_id, kind, options):
         """, (option.id or str(uuid4()), field_id, option.label, pos, option.is_done, option.archived))
 
 
+def valid_role(kind, role):
+    return (role is None or (role == "due" and kind == "date")
+            or (role == "completion" and kind in ("checkbox", "status")))
+
+
+def assign_role(db, field_id, role):
+    field = get_field(db, field_id)
+    if not valid_role(field["kind"], role):
+        raise HTTPException(422, "The field type does not support this role")
+    if role == "completion" and not field["archived"]:
+        db.execute("UPDATE fields SET role=NULL WHERE owner_id IS ? AND role='completion'",
+                   (field["owner_id"],))
+    db.execute("UPDATE fields SET role=? WHERE id=?", (role, field_id))
+
+
 def create(db, body: NewField):
     path(db, body.owner_id)
     field_id = str(uuid4())
     db.execute("INSERT INTO fields (id, owner_id, label, kind) VALUES (?, ?, ?, ?)",
                (field_id, body.owner_id, body.label, body.kind))
     save_options(db, field_id, body.kind, body.options)
+    assign_role(db, field_id, body.role)
+
+
+def change_kind(db, field, kind, options):
+    """Convert the whole column, including moved and trashed items."""
+    fid, old = field["id"], field["kind"]
+    if kind == old:
+        return
+    if old not in CHOICES and kind in CHOICES and not options:
+        raise HTTPException(422, "Provide choices for this field")
+    if not (old in ("select", "status") and kind in ("select", "status")):
+        for (rule,) in db.execute("SELECT rule FROM smart_views"):
+            if fid in json.loads(rule).get("field_ids", []):
+                raise HTTPException(422, "Update saved views that use this field first")
+    if db.execute("SELECT 1 FROM relations WHERE field_id=?", (fid,)).fetchone():
+        raise HTTPException(422, "Remove links before changing field type")
+    labels = dict(db.execute("SELECT id,label FROM options WHERE field_id=?", (fid,)))
+    changes = []
+    for uid, raw in db.execute("SELECT item_id,value_json FROM item_values WHERE field_id=?", (fid,)):
+        value = json.loads(raw)
+        if old in CHOICES and kind == "text":
+            selected = value if old == "multi" else [value]
+            value = ", ".join(labels[key] for key in selected)
+        elif old in ("status", "select") and kind == "multi":
+            value = [value]
+        elif old in ("status", "select") and kind in ("status", "select"):
+            continue
+        else:
+            raise HTTPException(422, "Incompatible values in this field")
+        changes.append((json.dumps(value), uid, fid))
+    db.executemany("UPDATE item_values SET value_json=? WHERE item_id=? AND field_id=?", changes)
+    if kind not in CHOICES:
+        db.execute("DELETE FROM options WHERE field_id=?", (fid,))
+    db.execute("UPDATE fields SET kind=?,role=NULL WHERE id=?", (kind, fid))
 
 
 def edit(db, field_id, body: EditField):
     field = get_field(db, field_id)
     path(db, field["owner_id"])
+    if body.kind and body.kind != field["kind"]:
+        change_kind(db, field, body.kind, body.options)
+        field = get_field(db, field_id)
     if body.options is not None:
         save_options(db, field_id, field["kind"], body.options)
     db.execute("UPDATE fields SET label=COALESCE(?, label), archived=COALESCE(?, archived) WHERE id=?",
                (body.label, body.archived, field_id))
+    if "role" in body.model_fields_set:
+        assign_role(db, field_id, body.role)
+    elif body.archived is False:
+        assign_role(db, field_id, field["role"])
+    # A board without an active grouping column cannot display its lanes.
+    owner = field["owner_id"]
+    db.execute("""
+        UPDATE views SET kind='table' WHERE owner_key=? AND kind='board'
+        AND NOT EXISTS (SELECT 1 FROM fields WHERE owner_id IS ? AND kind='status' AND archived=0)
+    """, (owner or "root", owner))
 
 
 def valid(db, field, value):
@@ -91,6 +162,15 @@ def valid(db, field, value):
         return isinstance(value, bool)
     if not isinstance(value, str):
         return False
+    if kind == "url":
+        if any(ord(c) < 32 or c.isspace() or c == chr(92) for c in value):
+            return False
+        try:
+            parts = urlsplit(value)
+            return (parts.scheme in ("http", "https") and bool(parts.hostname)
+                    and (parts.port is None or 0 < parts.port <= 65535))
+        except ValueError:
+            return False
     if kind == "date":
         try:
             return date.fromisoformat(value).isoformat() == value
@@ -100,6 +180,40 @@ def valid(db, field, value):
                       (value, field["id"])).fetchone() is not None
 
 
+def insert_links(db, uid, field_id, targets):
+    db.executemany("INSERT INTO relations VALUES (?,?,?,?)",
+                   ((uid, field_id, target, pos) for pos, target in enumerate(targets)))
+
+
+def set_many(db, uid, field, value):
+    field_id = field["id"]
+    if value is None:
+        value = []
+    if not isinstance(value, list) or len(value) != len(set(value)):
+        raise HTTPException(422, "Expected a list of distinct IDs")
+    if field["kind"] == "relation":
+        previous = {row[0] for row in db.execute(
+            "SELECT target_id FROM relations WHERE source_id=? AND field_id=?", (uid, field_id))}
+        for target in set(value) - previous:
+            if target == uid or not db.execute("SELECT 1 FROM items WHERE id=?", (target,)).fetchone():
+                raise HTTPException(422, "Invalid relation target")
+            path(db, target)
+        db.execute("DELETE FROM relations WHERE source_id=? AND field_id=?", (uid, field_id))
+        insert_links(db, uid, field_id, value)
+        return
+    previous = db.execute("SELECT value_json FROM item_values WHERE item_id=? AND field_id=?",
+                          (uid, field_id)).fetchone()
+    available = {row[0] for row in db.execute(
+        "SELECT id FROM options WHERE field_id=? AND archived=0", (field_id,))}
+    if previous:
+        available.update(json.loads(previous[0]))
+    if not available.issuperset(value):
+        raise HTTPException(422, "Unavailable option")
+    db.execute("DELETE FROM item_values WHERE item_id=? AND field_id=?", (uid, field_id))
+    if value:
+        db.execute("INSERT INTO item_values VALUES (?,?,?)", (uid, field_id, json.dumps(value)))
+
+
 def set_cell(db, uid, field_id, value, *, status_only=False):
     field = get_field(db, field_id)
     item = path(db, uid)[-1]
@@ -107,6 +221,8 @@ def set_cell(db, uid, field_id, value, *, status_only=False):
         raise HTTPException(422, "Field is unavailable here")
     if status_only and field["kind"] != "status":
         raise HTTPException(422, "Board changes require a status field")
+    if field["kind"] in ("relation", "multi"):
+        return set_many(db, uid, field, value)
     if value is None:
         db.execute("DELETE FROM item_values WHERE item_id=? AND field_id=?", (uid, field_id))
     elif valid(db, field, value):

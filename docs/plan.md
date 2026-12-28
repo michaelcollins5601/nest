@@ -145,15 +145,15 @@ For **each task**, write the named tests first, run them against the previous mi
 
 ### T7 · Gallery and richer fields
 
-- [ ] Add tests/test_relations.py and frontend/tests/gallery.spec.ts for multi-select, URL handling, a cyclic relation without tree recursion, archived targets and a childless progress indicator.
-- [ ] Extend backend/fields.py and add backend/migrations/005_relations.sql. Allow http/https links, multi-select option IDs and item references. Calculate progress from direct children and a designated completion field. Omit progress if there are no children or no completion rule.
-- [ ] Add features/Gallery.tsx with a choice of visible fields and the shared item editor. Verify editing a gallery item immediately updates its table. Commit “Add gallery and optional relationships”.
+- [x] Add tests/test_relations.py and frontend/tests/gallery.spec.ts for multi-select, URL handling, a cyclic relation without tree recursion, archived targets and a childless progress indicator.
+- [x] Extend backend/fields.py and add backend/migrations/005_relations.sql. Allow http/https links, multi-select option IDs and item references. Calculate progress from direct children and a designated completion field. Omit progress if there are no children or no completion rule.
+- [x] Add features/Gallery.tsx with a choice of visible fields and the shared item editor. Verify editing a gallery item immediately updates its table. Commit “Add gallery and optional relationships”.
 
 ### T8 · Saved views across branches
 
-- [ ] In tests/test_queries.py and frontend/tests/smart.spec.ts cover different fields called Date, an item without a due date, Sunday and Saturday boundaries, midnight rollover, duplicate matches and an edit that removes a result.
-- [ ] Extend backend/views.py with POST /api/query. Store scope, filters, sort and grouping as validated rules. Match chosen field IDs or explicit roles such as due date and completion. Start with a configurable Sunday–Saturday local week. Exclude trashed branches and deduplicate by item ID.
-- [ ] Add features/SmartView.tsx with Today, This week, Waiting and Urgent presets. Let users map missing roles, show source paths and open the original. Verify a date change from Work immediately updates This week. Commit “Save live views across branches”.
+- [x] In tests/test_queries.py and frontend/tests/smart.spec.ts cover different fields called Date, an item without a due date, Sunday and Saturday boundaries, midnight rollover, duplicate matches and an edit that removes a result.
+- [x] Extend backend/views.py with POST /api/query. Store scope, filters, sort and grouping as validated rules. Match chosen field IDs or explicit roles such as due date and completion. Start with a configurable Sunday–Saturday local week. Exclude trashed branches and deduplicate by item ID.
+- [x] Add features/SmartView.tsx with Today, This week, Waiting and Urgent presets. Let users map missing roles, show source paths and open the original. Verify a date change from Work immediately updates This week. Commit “Save live views across branches”.
 
 ### T9 · Chat access
 

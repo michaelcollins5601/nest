@@ -137,7 +137,8 @@ export function Outline({ rail = false }: { rail?: boolean }) {
             data-depth={depth}
             key={x.id}
             style={{
-              paddingInlineStart: Math.min(depth * 16, rail ? 62 : 125) + 5,
+              marginInlineStart: Math.min(depth * 16, rail ? 62 : 125),
+              paddingInlineStart: 5,
             }}
             draggable={!edit}
             onDragStart={(e) => {
@@ -192,6 +193,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
             {edit === x.id ? (
               <input
                 dir="auto"
+                placeholder=" "
                 className="input rename"
                 autoFocus
                 value={name}
