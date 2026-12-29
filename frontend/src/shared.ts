@@ -9,12 +9,14 @@ export type Kind =
   | 'select'
   | 'status'
 export type Option = {
+  display_position?: number
   id: string
   label: string
   is_done: boolean
   archived: boolean
 }
 export type Field = {
+  display_position: number | null
   id: string
   role: 'due' | 'completion' | null
   owner_id: string | null
@@ -48,6 +50,7 @@ export type ID = string | null
 export type View = 'gallery' | 'list' | 'board' | 'table'
 export type Context = {
   pins: string[]
+  orderPins: (ids: string[]) => void
   togglePin: (id: string) => void
   state: Snapshot
   paths: Map<string, string>

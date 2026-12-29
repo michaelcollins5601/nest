@@ -16,7 +16,19 @@ Role = Literal["completion", "due"]
 CHOICES = ("select", "status", "multi")
 
 
+class ColumnOrder(Payload):
+    owner_id: str | None
+    ids: list[str]
+
+
+class LaneOrder(Payload):
+    field_id: str
+    ids: list[str]
+
+
 class Option(Payload):
+    # Echoed by clients editing an existing choice. Only lane ordering writes it.
+    display_position: int | None = None
     id: str | None = None
     label: Label
     is_done: bool = False
@@ -75,6 +87,43 @@ def get_field(db, field_id):
     if field is None:
         raise HTTPException(404, "Field not found")
     return field
+
+
+def _positions(rows, ids, anchor):
+    # Keep hidden columns in their slots so restoring one does not reset the order.
+    visible = {r["id"] for r in rows if not r["archived"]} | {anchor}
+    if len(ids) != len(visible) or set(ids) != visible:
+        raise HTTPException(422, "Include each visible column exactly once")
+    split = sum((r["display_position"] or 0) < 0 for r in rows)
+    slots = [r["id"] if r["archived"] else None for r in rows]
+    slots.insert(split, None)
+    order = iter(ids)
+    merged = [next(order) if uid is None else uid for uid in slots]
+    zero = merged.index(anchor)
+    return [(pos - zero, uid) for pos, uid in enumerate(merged) if uid != anchor]
+
+
+def order_columns(db, body: ColumnOrder):
+    path(db, body.owner_id)
+    rows = db.execute("""
+        SELECT id, archived, display_position FROM fields WHERE owner_id IS ?
+        ORDER BY display_position IS NULL, display_position, rowid
+    """, (body.owner_id,)).fetchall()
+    db.executemany("UPDATE fields SET display_position=? WHERE id=?",
+                   _positions(rows, body.ids, "name"))
+
+
+def order_lanes(db, body: LaneOrder):
+    field = get_field(db, body.field_id)
+    path(db, field["owner_id"])
+    if field["archived"] or field["kind"] != "status":
+        raise HTTPException(422, "Select an active status field")
+    rows = db.execute("""
+        SELECT id, archived, display_position FROM options WHERE field_id=?
+        ORDER BY display_position IS NULL, display_position, position
+    """, (body.field_id,)).fetchall()
+    db.executemany("UPDATE options SET display_position=? WHERE id=?",
+                   _positions(rows, body.ids, "unassigned"))
 
 
 def save_options(db, field_id, kind, options):

@@ -1,3 +1,4 @@
+import { useReorder } from './reorder'
 import { useState, useEffect } from 'react'
 import { Bookmark, Pin, PinOff, FileText } from 'lucide-react'
 import { useNest, type Item } from '../shared'
@@ -27,10 +28,13 @@ export function usePins() {
     const next = pins.includes(id)
       ? pins.filter((p) => p !== id)
       : [...pins, id]
+    orderPins(next)
+  }
+  function orderPins(next: string[]) {
     setPins(next)
     localStorage.setItem(storageKey, JSON.stringify(next))
   }
-  return { pins, togglePin }
+  return { pins, togglePin, orderPins }
 }
 
 export function PinButton({
@@ -70,14 +74,20 @@ export function Pinned({
   route: string | null
   index: Map<string, Item>
 }) {
-  const { pins, state, paths, t, open } = useNest()
+  const { pins, state, paths, t, open, orderPins } = useNest()
+  const drag = useReorder('vertical', pins, orderPins, '.pin-open')
   const rows = pins.map((id) => {
     const item = paths.has(id) ? index.get(id) : undefined
     const view = state.smart_views.find((v) => 'smart:' + v.id === id)
     const name = item?.name ?? view?.name
     if (!name) return null
     return (
-      <div key={id} data-item={item?.id} className="pin-row">
+      <div
+        key={id}
+        data-item={item?.id}
+        className="pin-row"
+        {...drag(id, name)}
+      >
         <button
           className="pin-open"
           title={paths.get(id) ?? name}

@@ -151,6 +151,14 @@ def create_app(db_path: Path) -> FastAPI:
     def add_field(request: Request, body: fields.NewField):
         return mutate(request, lambda c: fields.create(c, body))
 
+    @app.post("/api/fields/order")
+    def order_columns(request: Request, body: fields.ColumnOrder):
+        return mutate(request, lambda c: fields.order_columns(c, body))
+
+    @app.post("/api/board/order")
+    def order_lanes(request: Request, body: fields.LaneOrder):
+        return mutate(request, lambda c: fields.order_lanes(c, body))
+
     @app.post("/api/fields/empty-archive")
     def empty_field_archive(request: Request, body: fields.EmptyArchive):
         if not body.confirm:

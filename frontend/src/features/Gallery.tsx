@@ -1,3 +1,4 @@
+import { useColumns, useOrderedItems } from './reorder'
 import InlineNote from './InlineNote'
 import { useState } from 'react'
 import { FileText, Folder, Plus, SlidersHorizontal } from 'lucide-react'
@@ -31,6 +32,8 @@ function Cards({ storageKey }: { storageKey: string }) {
     setHidden(next)
     localStorage.setItem(storageKey, JSON.stringify(next))
   }
+  const drag = useOrderedItems('grid')
+  const columnDrag = useColumns(fields, 'grid')
   const visible = fields.filter((f) => !hidden.includes(f.id))
   return (
     <>
@@ -52,7 +55,7 @@ function Cards({ storageKey }: { storageKey: string }) {
         </button>
         <div id="gallery-fields" hidden={!showFields || !fields.length}>
           {fields.map((f) => (
-            <label key={f.id}>
+            <label key={f.id} {...columnDrag(f.id, f.label)}>
               <input
                 type="checkbox"
                 checked={!hidden.includes(f.id)}
@@ -70,6 +73,7 @@ function Cards({ storageKey }: { storageKey: string }) {
           const progress = item.progress
           return (
             <article
+              {...drag(item.id, item.name)}
               className="gallery-card"
               data-item={item.id}
               key={item.id}

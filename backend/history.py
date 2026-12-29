@@ -78,11 +78,13 @@ def step(conn, redo: bool):
         # Get identifiers only from the live schema. Updating rows in place
         # retains the field ordering supplied by SQLite's rowid.
         columns = [col[1] for col in conn.execute(f"PRAGMA table_info({table})")]
-        # A v4 field edit in existing history predates the optional role column.
-        if table == "fields":
+        # Old edits predate role (v5) and manual display order (v7).
+        if table in ("fields", "options"):
             for pair in delta[table]:
                 if pair[redo] is not None:
-                    pair[redo].setdefault("role", None)
+                    pair[redo].setdefault("display_position", None)
+                    if table == "fields":
+                        pair[redo].setdefault("role", None)
         updates = ", ".join(f"{col}=excluded.{col}" for col in columns if col not in keys)
         placeholders = ", ".join("?" for _ in columns)
         conn.executemany(

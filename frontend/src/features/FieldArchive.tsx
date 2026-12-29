@@ -16,9 +16,8 @@ export default function FieldArchive({ fields }: { fields: Field[] }) {
 
   return (
     <div className="field-archive">
-      <h2 id="modal-heading">{t('ארכיון שדות', 'Field archive')}</h2>
       {!fields.length ? (
-        <p role="status">{t('הארכיון ריק', 'The archive is empty')}</p>
+        <p role="status">{t('אין שדות בסל המחזור', 'No fields in Trash')}</p>
       ) : (
         <>
           <ul>
@@ -59,8 +58,8 @@ export default function FieldArchive({ fields }: { fields: Field[] }) {
             <>
               <p role="alert">
                 {t(
-                  `למחוק את כל השדות שבארכיון (${fields.length}) ואת הערכים שלהם מכל המרחב? הפריטים עצמם יישמרו.`,
-                  `Delete all archived fields (${fields.length}) and their values across the workspace? Items will be kept.`,
+                  `למחוק את כל השדות שבסל (${fields.length}) ואת הערכים שלהם מכל המרחב? הפריטים עצמם יישמרו.`,
+                  `Delete all fields in Trash (${fields.length}) and their values across the workspace? Items will be kept.`,
                 )}
               </p>
               <div className="field-actions">
@@ -73,7 +72,7 @@ export default function FieldArchive({ fields }: { fields: Field[] }) {
                   {t('ביטול', 'Cancel')}
                 </button>
                 <button className="btn danger" disabled={busy} onClick={empty}>
-                  {t('אישור ריקון', 'Confirm emptying')}
+                  {t('אישור מחיקה', 'Confirm deletion')}
                 </button>
               </div>
             </>
@@ -85,7 +84,7 @@ export default function FieldArchive({ fields }: { fields: Field[] }) {
                 onClick={() => setReviewed(state.revision)}
               >
                 <Trash2 size={16} />
-                {t('ריקון הארכיון', 'Empty archive')}
+                {t('מחיקת כל השדות שבסל', 'Delete all fields in Trash')}
               </button>
             </div>
           )}

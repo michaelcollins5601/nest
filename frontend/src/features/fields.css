@@ -77,6 +77,8 @@
   --cell-radius: calc(var(--table-radius) - 1px);
   border-radius: var(--table-radius);
   border: 1px solid var(--line);
+}
+.table-scroll:has(th.name-cell:first-child) {
   scroll-padding-inline-start: min(38vw, 270px);
 }
 .field-table {
@@ -102,14 +104,15 @@
 .field-table td {
   border-top: 1px solid var(--line);
 }
-.field-table :is(td, th):nth-child(n + 3) {
-  border-inline-start: 1px solid var(--line);
+.field-table :is(td, th):not(:last-child) {
+  border-inline-end: 1px solid var(--line);
 }
-.field-table :is(th, td):first-child {
+.field-table .name-cell:first-child {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  border-inline-end: 1px solid var(--line);
+}
+.field-table .name-cell {
   min-width: min(38vw, 260px);
 }
 .field-table :is(th, td):last-child {
@@ -120,7 +123,7 @@
   font-weight: 600;
   min-width: 160px;
 }
-.field-table th:first-child {
+.field-table th.name-cell {
   padding-inline: 15px;
 }
 .field-table th:last-child {
@@ -327,12 +330,20 @@
   padding-block: 10px;
   align-items: start;
 }
+.trash-switch {
+  margin-bottom: 12px;
+}
 .field-archive ul {
   /* Leave room for the warning and both actions in landscape. */
-  max-height: clamp(68px, 94dvh - 232px, 45dvh);
+  max-height: clamp(68px, 94dvh - 290px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   margin-bottom: 16px;
+}
+@media (max-height: 400px) {
+  .field-archive:has([role='alert']) ul {
+    display: none;
+  }
 }
 .field-archive li:last-child {
   border-bottom: 1px solid var(--line);
@@ -382,7 +393,7 @@
   .field-table .cell {
     padding-inline: 4px;
   }
-  .field-table :is(td, th):first-child {
+  .field-table .name-cell {
     width: 38vw;
     min-width: 38vw;
   }

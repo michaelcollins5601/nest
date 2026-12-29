@@ -1,0 +1,68 @@
+/* The insertion line and floating label exist only during a drag. */
+:is(button, th, label)[data-order-group],
+th[data-order-group] > button,
+[data-order-group] > .source,
+[data-order-group]
+  :is(.tree-name, .item-link, .pin-open, .board-heading, .smart-open),
+[data-order-group].gallery-card,
+[data-order-group] .gallery-heading button,
+[data-order-group].edit-property > bdi {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-dragging='true'] {
+  opacity: 0.55;
+}
+.field-table th[data-dragging='true']:focus-within {
+  outline: none;
+}
+.column-drop-line {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.order-preview {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  max-width: min(270px, 75vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--accent);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 15px;
+}
+html:has(.order-preview) * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+[data-drop-edge='left'] {
+  --edge: 3px 0;
+}
+[data-drop-edge='right'] {
+  --edge: -3px 0;
+}
+[data-drop-edge='top'] {
+  --edge: 0 3px;
+}
+[data-drop-edge='bottom'] {
+  --edge: 0 -3px;
+}
+[data-drop-edge]:not(tr),
+tr[data-drop-edge] > td {
+  box-shadow: inset var(--edge) var(--accent);
+}
+.tree-row[data-drop-edge='inside'] {
+  color: var(--accent);
+  background: var(--soft);
+}

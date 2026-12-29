@@ -1,3 +1,4 @@
+import { columnIds, useColumns, useOrderedItems } from './reorder'
 import InlineNote from './InlineNote'
 import { Many, LinkValue } from './RichValue'
 import { Tags, Link2, Network } from 'lucide-react'
@@ -249,7 +250,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
     )
   }
   return (
-    <td>
+    <td className={field ? undefined : 'name-cell'}>
       <div className="cell">
         {control()}
         {!field && draft === undefined && item.note && (
@@ -289,6 +290,11 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
 
 export default function Table({ composing }: { composing: boolean }) {
   const { items, fields, t, editField, add } = useNest()
+  const rowDrag = useOrderedItems('vertical', '.name-cell')
+  const columnDrag = useColumns(fields, 'horizontal')
+  const byId = new Map(fields.map((f) => [f.id, f]))
+  const columns = columnIds(fields).map((id) => byId.get(id))
+  const name = t('שם', 'Name')
   const addLabel = t('הוספת שדה', 'Add field')
   return (
     <>
@@ -299,18 +305,34 @@ export default function Table({ composing }: { composing: boolean }) {
             // Tabbing can leave a partially visible control behind the frozen name.
             if (
               e.target.matches(':focus-visible') &&
-              !e.target.closest('.calendar, td:first-child')
+              !e.target.closest('.calendar, .name-cell:first-child')
             )
               e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
           }}
         >
           <thead>
             <tr>
-              <th scope="col">{t('שם', 'Name')}</th>
-              {fields.map((field) => {
+              {columns.map((field) => {
+                if (!field)
+                  return (
+                    <th
+                      key="name"
+                      scope="col"
+                      className="name-cell"
+                      tabIndex={fields.length ? 0 : undefined}
+                      {...columnDrag('name', name)}
+                    >
+                      {name}
+                    </th>
+                  )
                 const Icon = kinds[field.kind]
                 return (
-                  <th key={field.id} scope="col" data-kind={field.kind}>
+                  <th
+                    key={field.id}
+                    scope="col"
+                    data-kind={field.kind}
+                    {...columnDrag(field.id, field.label)}
+                  >
                     <button
                       type="button"
                       title={field.label}
@@ -350,10 +372,13 @@ export default function Table({ composing }: { composing: boolean }) {
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr data-item={item.id} key={item.id}>
-                <Cell item={item} />
-                {fields.map((field) => (
-                  <Cell key={field.id} item={item} field={field} />
+              <tr
+                data-item={item.id}
+                key={item.id}
+                {...rowDrag(item.id, item.name)}
+              >
+                {columns.map((field) => (
+                  <Cell key={field?.id ?? 'name'} item={item} field={field} />
                 ))}
                 <td />
               </tr>

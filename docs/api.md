@@ -28,6 +28,13 @@ POST /smart and PUT /smart/{id} take name and rule. DELETE /smart/{id} removes a
 
 POST /fields/empty-archive requires If-Match and `{"confirm":true}`. It removes all archived fields in the workspace, their options, cell values and relations, and their mappings in saved filters. Items, active fields and saved views remain. The entire operation is undoable in one step.
 
+## Display order
+
+- `POST /fields/order` accepts `{owner_id, ids}`. Include every active field ID for the owner and the built-in `"name"` exactly once. Use a null owner for the root.
+- `POST /board/order` accepts `{field_id, ids}`. Include every active option ID for the status field and `"unassigned"` exactly once, including when that lane is hidden.
+
+Both operations require If-Match and support undo. Order follows reading direction. Snapshots and backups store nullable integer `display_position` on fields and optional integer `display_position` on options. Name and Unassigned occupy position zero. Missing or null positions sort last in original order. Fields arrive in display order. The options array retains its choice order independently of board layout.
+
 ## Milestone 6 chat and refresh
 
 GET /revision returns just the current workspace revision. GET /search returns revision and results from one transaction. GET /items/{id} includes the item, breadcrumbs, visible direct children (id and name), current editable fields with their options and the revision. A trashed branch is unavailable.

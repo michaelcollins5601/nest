@@ -1,5 +1,6 @@
+import { useReorder } from './reorder'
 import InlineNote from './InlineNote'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -32,7 +33,13 @@ import { useNest, type Field, type Item } from '../shared'
 import Select from './Select'
 import './board.css'
 
-type LaneInfo = { id: string; label: string; done: boolean; cards: Item[] }
+type LaneInfo = {
+  position: number
+  id: string
+  label: string
+  done: boolean
+  cards: Item[]
+}
 type Target = { lane: string; before: string | null }
 const unset = 'unassigned'
 
@@ -143,6 +150,7 @@ function BoardGrid({ field }: { field: Field }) {
     }),
   )
   const unassigned: LaneInfo = {
+    position: 0,
     id: unset,
     label: t('ללא סטטוס', 'Unassigned'),
     done: false,
@@ -151,6 +159,7 @@ function BoardGrid({ field }: { field: Field }) {
   const lanes: LaneInfo[] = field.options
     .filter((o) => !o.archived)
     .map((o) => ({
+      position: o.display_position ?? Infinity,
       id: o.id,
       label: o.label,
       done: o.is_done,
@@ -188,7 +197,19 @@ function BoardGrid({ field }: { field: Field }) {
     setDrag(null)
     setTarget(null)
   }
-  const all = [unassigned, ...lanes]
+  const all = [unassigned, ...lanes].sort((a, b) => a.position - b.position)
+  const visible = all.filter(
+    (l) => l !== unassigned || l.cards.length || !lanes.length,
+  )
+  const dragLane = useReorder(
+    'grid',
+    visible.map((l) => l.id),
+    (ids) => {
+      if (!ids.includes(unset)) ids.splice(all.indexOf(unassigned), 0, unset)
+      void write('/board/order', { field_id: field.id, ids })
+    },
+    '.board-heading',
+  )
   return (
     <>
       <DndContext
@@ -206,18 +227,17 @@ function BoardGrid({ field }: { field: Field }) {
         }}
       >
         <div className="board-grid">
-          {all
-            .filter((l) => l !== unassigned || l.cards.length || !lanes.length)
-            .map((lane) => (
-              <Lane
-                key={lane.id}
-                lane={lane}
-                field={field}
-                first={lane === lanes[0]}
-                onMove={setMoving}
-                target={target}
-              />
-            ))}
+          {visible.map((lane) => (
+            <Lane
+              key={lane.id}
+              lane={lane}
+              reorder={dragLane(lane.id, lane.label)}
+              field={field}
+              first={lane === lanes[0]}
+              onMove={setMoving}
+              target={target}
+            />
+          ))}
         </div>
         <DragOverlay dropAnimation={null}>
           {drag && (
@@ -242,12 +262,14 @@ function BoardGrid({ field }: { field: Field }) {
 }
 
 function Lane({
+  reorder,
   lane,
   field,
   first,
   onMove,
   target,
 }: {
+  reorder: HTMLAttributes<HTMLElement>
   lane: LaneInfo
   field: Field
   first: boolean
@@ -270,10 +292,11 @@ function Lane({
     <section
       className={'board-lane' + (over ? ' is-target' : '')}
       data-lane={lane.id}
+      {...reorder}
       aria-label={lane.label}
       ref={setNodeRef}
     >
-      <div className="board-heading">
+      <div className="board-heading" tabIndex={0}>
         <Icon
           size={18}
           color={
@@ -448,7 +471,7 @@ function MoveDialog({
       }}
     >
       <div>
-        <div className="board-heading">
+        <div className="board-heading" tabIndex={0}>
           <bdi>{item.name}</bdi>
           <button
             className="icon"

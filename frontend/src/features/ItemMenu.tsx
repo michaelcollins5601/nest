@@ -1,3 +1,4 @@
+import { useColumns } from './reorder'
 import { PinButton } from './Pins'
 import Select from './Select'
 import IconPicker from './IconPicker'
@@ -118,6 +119,7 @@ export default function ItemMenu({
   const active = state.fields.filter(
     (f) => !f.archived && f.owner_id === x.parent_id,
   )
+  const columnDrag = useColumns(active, 'vertical', '.edit-property > bdi')
   const values: Record<string, Value> = {}
   for (const field of active) {
     if (!(field.id in draft)) continue
@@ -199,7 +201,11 @@ export default function ItemMenu({
             />
           </label>
           {active.map((f) => (
-            <div className="edit-property" key={f.id}>
+            <div
+              className="edit-property"
+              key={f.id}
+              {...columnDrag(f.id, f.label)}
+            >
               <bdi>{f.label}</bdi>
               <FieldControl
                 itemId={x.id}

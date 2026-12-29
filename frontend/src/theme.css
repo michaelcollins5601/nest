@@ -374,26 +374,14 @@ h3 {
   position: relative;
   padding-inline-end: 5px;
 }
-.tree-row.selected,
-.tree-row.inside {
+.tree-row.selected {
   background: var(--soft);
   color: var(--accent);
   font-weight: 650;
 }
-.tree-row.before {
-  box-shadow: inset 0 2px var(--accent);
-}
-.tree-row.after {
-  box-shadow: inset 0 -2px var(--accent);
-}
-.tree-row .handle,
 .tree-row small,
 .disclose {
   color: var(--muted);
-}
-.handle {
-  cursor: grab;
-  opacity: 0.45;
 }
 .disclose {
   height: 28px;
@@ -599,6 +587,21 @@ dialog.modal {
 html:has(dialog[open]) {
   overflow: hidden;
 }
+html.custom-swipes,
+html:has(
+  dialog[open],
+  .scrim,
+  .note-editor,
+  .rename,
+  .cell-error,
+  .cell-input:focus,
+  .rules input:focus,
+  .is-dragging,
+  :popover-open
+),
+.table-scroll {
+  overscroll-behavior-x: contain;
+}
 @media (max-width: 899px) {
   html:has(.scrim) {
     overflow: hidden;
@@ -617,7 +620,7 @@ html:has(dialog[open]) {
 @media (max-height: 480px) {
   aside {
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
   }
   aside > * {
     flex-shrink: 0;
@@ -689,9 +692,6 @@ html:has(dialog[open]) {
   }
   .tree-row {
     gap: 0;
-  }
-  .handle {
-    display: none;
   }
   .new {
     padding-inline: 9px;

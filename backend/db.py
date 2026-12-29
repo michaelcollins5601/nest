@@ -59,14 +59,18 @@ def snapshot(db):
     by_id = {item["id"]: item for item in items}
     for uid, field_id, value in db.execute("SELECT item_id, field_id, value_json FROM item_values"):
         by_id[uid]["values"][field_id] = json.loads(value)
-    fields = {row["id"]: dict(row, options=[], archived=bool(row["archived"]))
-              for row in db.execute("SELECT * FROM fields ORDER BY rowid")}
-    for row in db.execute("SELECT * FROM options ORDER BY field_id, position"):
-        fields[row["field_id"]]["options"].append(dict(
-            id=row["id"], label=row["label"], is_done=bool(row["is_done"]),
-            archived=bool(row["archived"])))
-    views = dict(db.execute("SELECT owner_key, kind FROM views"))
     version = db.execute("PRAGMA user_version").fetchone()[0]
+    order = "display_position IS NULL, display_position, rowid" if version >= 7 else "rowid"
+    fields = {row["id"]: dict(row, options=[], archived=bool(row["archived"]))
+              for row in db.execute(f"SELECT * FROM fields ORDER BY {order}")}
+    for row in db.execute("SELECT * FROM options ORDER BY field_id, position"):
+        option = dict(
+            id=row["id"], label=row["label"], is_done=bool(row["is_done"]),
+            archived=bool(row["archived"]))
+        if version >= 7 and row["display_position"] is not None:
+            option["display_position"] = row["display_position"]
+        fields[row["field_id"]]["options"].append(option)
+    views = dict(db.execute("SELECT owner_key, kind FROM views"))
     if version >= 5:
         for uid, fid, target in db.execute(
                 "SELECT source_id,field_id,target_id FROM relations ORDER BY position"):

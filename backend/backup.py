@@ -64,6 +64,7 @@ class Item(Payload):
 
 
 class Option(Payload):
+    display_position: int | None = None
     id: ID
     label: Label
     is_done: bool
@@ -71,6 +72,7 @@ class Option(Payload):
 
 
 class Column(Payload):
+    display_position: int | None = None
     id: ID
     owner_id: ID | None
     label: Label
@@ -138,12 +140,12 @@ def _insert(conn, doc):
                 raise ValueError("Invalid choices")
         elif f.options:
             raise ValueError("Unexpected options")
-        conn.execute("INSERT INTO fields(id,owner_id,label,kind,archived,role) VALUES(?,?,?,?,?,?)",
-                     (f.id, f.owner_id, f.label, f.kind, f.archived, f.role))
+        conn.execute("INSERT INTO fields(id,owner_id,label,kind,archived,role,display_position) VALUES(?,?,?,?,?,?,?)",
+                     (f.id, f.owner_id, f.label, f.kind, f.archived, f.role, f.display_position))
         conn.executemany("""
-            INSERT INTO options(id,field_id,label,position,is_done,archived)
-            VALUES(?,?,?,?,?,?)
-        """, ((o.id, f.id, o.label, pos, o.is_done, o.archived)
+            INSERT INTO options(id,field_id,label,position,is_done,archived,display_position)
+            VALUES(?,?,?,?,?,?,?)
+        """, ((o.id, f.id, o.label, pos, o.is_done, o.archived, o.display_position)
               for pos, o in enumerate(f.options)))
         by_id[f.id] = f
 

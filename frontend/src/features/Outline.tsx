@@ -1,18 +1,12 @@
+import { useTreeDrag } from './reorder'
 import InlineNote from './InlineNote'
-import {
-  useState,
-  useRef,
-  useLayoutEffect,
-  type DragEvent,
-  type KeyboardEvent,
-} from 'react'
+import { useState, useRef, useLayoutEffect, type KeyboardEvent } from 'react'
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
   Folder,
-  GripVertical,
   CornerDownLeft,
   Plus,
 } from 'lucide-react'
@@ -23,7 +17,6 @@ export function Outline({ rail = false }: { rail?: boolean }) {
   const [expanded, expand] = useState<Set<string>>(() => new Set())
   const [edit, setEdit] = useState<ID>(null)
   const [name, setName] = useState('')
-  const [target, setTarget] = useState('')
   const saving = useRef(false)
   const autoOpen = new Set<string>()
   const index = new Map(state.items.map((x) => [x.id, x]))
@@ -128,16 +121,23 @@ export function Outline({ rail = false }: { rail?: boolean }) {
       await move(x, host.parent_id, list[list.indexOf(host) + 1]?.id ?? null)
     } else await move(x, prev.id, null)
   }
-  function placement(e: DragEvent<HTMLDivElement>) {
-    const box = e.currentTarget.getBoundingClientRect()
-    const ratio = (e.clientY - box.top) / box.height
-    return ratio < 0.24 ? 'before' : ratio > 0.76 ? 'after' : 'inside'
-  }
+  const drag = useTreeDrag((id, target, pos) => {
+    const item = index.get(id)
+    const x = index.get(target)
+    if (!item || !x) return
+    const list = childrenOf(x.parent_id)
+    void move(
+      item,
+      pos === 'inside' ? x.id : x.parent_id,
+      pos === 'inside'
+        ? null
+        : pos === 'before'
+          ? x.id
+          : (list[list.indexOf(x) + 1]?.id ?? null),
+    )
+  })
   return (
-    <div
-      className={rail ? 'navtree' : 'nest-outline'}
-      onDragEnd={() => setTarget('')}
-    >
+    <div className={rail ? 'navtree' : 'nest-outline'}>
       {rows.map(({ x, depth, shown }) => {
         const count = childrenOf(x.id).length
         const Arrow = shown ? ChevronDown : he ? ChevronLeft : ChevronRight
@@ -145,10 +145,9 @@ export function Outline({ rail = false }: { rail?: boolean }) {
         return (
           <div
             className={
-              'tree-row ' +
-              (rail && x.id === parent ? 'selected ' : '') +
-              (target.startsWith(x.id) ? target.slice(x.id.length) : '')
+              'tree-row' + (rail && x.id === parent ? ' selected' : '')
             }
+            {...(!edit && drag(x.id, x.name))}
             data-item={x.id}
             data-depth={depth}
             key={x.id}
@@ -156,46 +155,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
               marginInlineStart: Math.min(depth * 16, rail ? 62 : 125),
               paddingInlineStart: 5,
             }}
-            draggable={!edit}
-            onDragStart={(e) => {
-              if (e.currentTarget.querySelector('.note-editor')) {
-                e.preventDefault()
-                return
-              }
-              e.dataTransfer.setData('application/x-nest', x.id)
-              e.dataTransfer.effectAllowed = 'move'
-            }}
-            onDragOver={(e) => {
-              if (e.dataTransfer.types.includes('application/x-nest')) {
-                e.preventDefault()
-                setTarget(x.id + placement(e))
-              }
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node))
-                setTarget('')
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              setTarget('')
-              const item = index.get(
-                e.dataTransfer.getData('application/x-nest'),
-              )
-              if (!item) return
-              const pos = placement(e),
-                list = childrenOf(x.parent_id)
-              void move(
-                item,
-                pos === 'inside' ? x.id : x.parent_id,
-                pos === 'inside'
-                  ? null
-                  : pos === 'before'
-                    ? x.id
-                    : (list[list.indexOf(x) + 1]?.id ?? null),
-              )
-            }}
           >
-            {!rail && <GripVertical size={15} className="handle" />}
             {count ? (
               <button
                 className="disclose"
@@ -232,6 +192,18 @@ export function Outline({ rail = false }: { rail?: boolean }) {
                   data-id={x.id}
                   onClick={() => open(x.id)}
                   onKeyDown={(e) => {
+                    if (
+                      e.altKey &&
+                      (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+                    ) {
+                      e.preventDefault()
+                      const siblings = childrenOf(x.parent_id)
+                      const i = siblings.indexOf(x)
+                      if (e.key === 'ArrowUp' && i > 0)
+                        void move(x, x.parent_id, siblings[i - 1].id)
+                      if (e.key === 'ArrowDown' && i < siblings.length - 1)
+                        void move(x, x.parent_id, siblings[i + 2]?.id ?? null)
+                    }
                     if (e.key === 'F2') {
                       e.preventDefault()
                       rename(x)

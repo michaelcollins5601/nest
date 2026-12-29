@@ -1,3 +1,4 @@
+import { useLocalOrder, useReorder } from './reorder'
 import QuickActions from './QuickActions'
 import { PinButton } from './Pins'
 import { useEffect, useState } from 'react'
@@ -152,6 +153,15 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
     waiting: Hourglass,
     urgent: Flame,
   }
+  const shortcuts = [
+    ...presets.map((id) => ({ id, name: labels[id], Icon: icons[id] })),
+    ...state.smart_views.map(({ id, name }) => ({ id, name, Icon: Bookmark })),
+  ]
+  const tabs = useLocalOrder(
+    'nest-smart-tabs',
+    shortcuts.map((s) => s.id),
+  )
+  const dragTab = useReorder('grid', tabs.current, tabs.save)
   const path = (id: string | null) =>
     id
       ? (paths.get(id) ?? t('בסל המחזור', 'In trash'))
@@ -203,12 +213,35 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
     byOwner.get(f.owner_id)!.push(f)
   }
   const groups = new Map<string | null, Match[]>()
-  for (const match of results ?? []) {
+  const matches = new Map(results?.map((row) => [row.id, row]))
+  const order = useLocalOrder('nest-smart-order-' + (saved?.id ?? preset), [
+    ...matches.keys(),
+  ])
+  const dragRow = useReorder(
+    'vertical',
+    order.current,
+    order.save,
+    '.smart-open',
+  )
+  for (const id of order.current) {
+    const match = matches.get(id)!
     const key =
       rule.group === 'parent' ? (items.get(match.id)?.parent_id ?? null) : null
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(match)
   }
+  const dragGroup = useReorder(
+    'vertical',
+    Array.from(groups.keys(), (key) => key ?? 'root'),
+    (next) => {
+      order.save(
+        next.flatMap((key) =>
+          groups.get(key === 'root' ? null : key)!.map((row) => row.id),
+        ),
+      )
+    },
+    '.source',
+  )
   const locale = he ? 'he-IL' : 'en-US'
   return (
     <section className="smart">
@@ -223,31 +256,21 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
         <small aria-live="polite">{results?.length}</small>
       </div>
       <div className="smart-bar">
-        {presets.map((k) => {
-          const Icon = icons[k]
+        {tabs.current.map((id) => {
+          const { name, Icon } = shortcuts.find((s) => s.id === id)!
           return (
             <button
-              key={k}
+              key={id}
               className="btn"
-              aria-pressed={!saved && k === rule.preset}
-              onClick={() => open('smart:' + k)}
+              {...dragTab(id, name)}
+              aria-pressed={id === (saved?.id ?? rule.preset)}
+              onClick={() => open('smart:' + id)}
             >
               <Icon size={17} />
-              {labels[k]}
+              <bdi>{name}</bdi>
             </button>
           )
         })}
-        {state.smart_views.map((v) => (
-          <button
-            key={v.id}
-            className="btn"
-            aria-pressed={v.id === saved?.id}
-            onClick={() => open('smart:' + v.id)}
-          >
-            <Bookmark size={16} />
-            <bdi>{v.name}</bdi>
-          </button>
-        ))}
       </div>
       <details
         className="rules"
@@ -288,9 +311,16 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             {t('מיון', 'Sort')}
             <Select
               className="input"
-              value={rule.sort}
-              onChange={(e) => patch({ sort: e.target.value as Rule['sort'] })}
+              value={order.manual ? 'manual' : rule.sort}
+              onChange={(e) => {
+                if (e.target.value === 'manual') order.save(order.current)
+                else {
+                  order.save([])
+                  patch({ sort: e.target.value as Rule['sort'] })
+                }
+              }}
             >
+              <option value="manual">{t('ידני', 'Manual')}</option>
               <option value="date">{t('תאריך', 'Date')}</option>
               <option value="name">{t('שם', 'Name')}</option>
             </Select>
@@ -447,7 +477,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
         </p>
       ) : null}
       {Array.from(groups, ([key, rows]) => (
-        <section key={key ?? 'root'}>
+        <section key={key ?? 'root'} {...dragGroup(key ?? 'root', path(key))}>
           {rule.group === 'parent' && (
             <button className="source" onClick={() => open(key)}>
               {path(key)}
@@ -457,7 +487,12 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             const x = items.get(id)
             if (!x) return null
             return (
-              <div className="smart-row" data-item={id} key={id}>
+              <div
+                className="smart-row"
+                data-item={id}
+                key={id}
+                {...dragRow(id, x.name)}
+              >
                 <button className="smart-open" onClick={() => open(id)}>
                   <bdi>
                     {x.icon} {x.name}

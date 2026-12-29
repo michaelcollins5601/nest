@@ -1,3 +1,4 @@
+import { useLocalOrder, useReorder } from './features/reorder'
 import { Pinned, PinButton, usePins } from './features/Pins'
 import InlineNote from './features/InlineNote'
 import ItemMenu from './features/ItemMenu'
@@ -29,12 +30,12 @@ import {
   PanelRight,
   PanelLeft,
   Trash2,
-  Archive,
   X,
   Search,
   RotateCcw,
 } from 'lucide-react'
 import { useServer } from './api'
+import { historySwipes, pushPage } from './historySwipes'
 import {
   Workspace,
   useNest,
@@ -59,7 +60,6 @@ type Popup =
   | 'path'
   | 'settings'
   | 'trash'
-  | 'archive'
   | 'search'
   | 'actions'
   | { field: Field | undefined }
@@ -69,6 +69,68 @@ const locationID = () =>
     ? 'smart:' + location.pathname.slice(7)
     : (location.pathname.match(/^\/items\/([a-f0-9-]+)$/)?.[1] ?? null)
 const compact = () => matchMedia('(max-width:899px)').matches
+function Trash({
+  items,
+  fields,
+  close,
+}: {
+  items: Item[]
+  fields: Field[]
+  close: () => void
+}) {
+  const { t, paths, write } = useNest()
+  const [showFields, setShowFields] = useState(false)
+  return (
+    <>
+      <h2 id="modal-heading">{t('סל מחזור', 'Trash')}</h2>
+      {(fields.length > 0 || showFields) && (
+        <div className="seg trash-switch">
+          <button
+            aria-pressed={!showFields}
+            onClick={() => setShowFields(false)}
+          >
+            {t('פריטים', 'Items')}{' '}
+            <span aria-hidden="true">({items.length})</span>
+          </button>
+          <button aria-pressed={showFields} onClick={() => setShowFields(true)}>
+            {t('שדות', 'Fields')}{' '}
+            <span aria-hidden="true">({fields.length})</span>
+          </button>
+        </div>
+      )}
+      {showFields ? (
+        <FieldArchive fields={fields} />
+      ) : !items.length ? (
+        <p>
+          {fields.length
+            ? t('אין פריטים בסל המחזור', 'No items in Trash')
+            : t('סל המחזור ריק', 'Trash is empty')}
+        </p>
+      ) : (
+        items.map((x) => (
+          <div className="trashrow" key={x.id}>
+            <bdi>{x.name}</bdi>
+            {x.parent_id && !paths.has(x.parent_id) ? (
+              <small>
+                {t('יש לשחזר קודם את פריט האב', 'Restore parent first')}
+              </small>
+            ) : (
+              <button
+                className="btn"
+                onClick={async () => {
+                  if (await write('/items/' + x.id + '/restore', {})) close()
+                }}
+              >
+                {t('שחזור', 'Restore')}
+              </button>
+            )}
+          </div>
+        ))
+      )}
+    </>
+  )
+}
+
 function Modal({
   children,
   close,
@@ -117,6 +179,13 @@ function Modal({
 export default function App() {
   const { state, error, setError, write, busy, refresh, external } = useServer()
   const pinState = usePins()
+  const tabOrder = useLocalOrder('nest-tab-order', [
+    'list',
+    'table',
+    'board',
+    'gallery',
+  ])
+  const dragTab = useReorder('horizontal', tabOrder.current, tabOrder.save)
   const prefs = useSettings(),
     he = prefs.lang === 'he',
     t = (a: string, b: string) => (he ? a : b)
@@ -184,7 +253,7 @@ export default function App() {
         document
           .getElementById(history.state?.focus)
           ?.focus({ preventScroll: true })
-        window.scrollTo(0, history.state?.top || 0)
+        if (history.state?.top != null) window.scrollTo(0, history.state.top)
       })
     }
     function keys(e: KeyboardEvent) {
@@ -261,13 +330,7 @@ export default function App() {
     close()
     if (compact()) setRail(null)
     if (id === route) return
-    history.replaceState(
-      { focus: document.activeElement?.id, top: scrollY },
-      '',
-    )
-    history.pushState(
-      {},
-      '',
+    pushPage(
       id?.startsWith('smart:')
         ? '/smart/' + id.slice(6)
         : id
@@ -376,6 +439,7 @@ export default function App() {
   }
   const trash = state.items.filter((x) => x.trashed_at)
   const archived = state.fields.filter((field) => field.archived)
+  const trashCount = trash.length + archived.length
   const Next = he ? ChevronLeft : ChevronRight
   const SidebarIcon = he ? PanelRight : PanelLeft
   const tabs = (
@@ -385,17 +449,23 @@ export default function App() {
       ['board', Columns3, t('לוח', 'Board')],
       ['gallery', Images, t('גלריה', 'Gallery')],
     ] as const
-  ).map(([key, Icon, label]) => (
-    <button
-      key={key}
-      data-view={key}
-      aria-pressed={view === key}
-      onClick={() => switchView(key)}
-    >
-      <Icon size={18} />
-      {label}
-    </button>
-  ))
+  )
+    .slice()
+    .sort(
+      ([a], [b]) => tabOrder.current.indexOf(a) - tabOrder.current.indexOf(b),
+    )
+    .map(([key, Icon, label]) => (
+      <button
+        key={key}
+        data-view={key}
+        {...dragTab(key, label)}
+        aria-pressed={view === key}
+        onClick={() => switchView(key)}
+      >
+        <Icon size={18} />
+        {label}
+      </button>
+    ))
   // Editing lanes or undoing a view change can invalidate an open draft's destination.
   const activeLane =
     view === 'board' &&
@@ -441,6 +511,7 @@ export default function App() {
     >
       <div
         className="shell"
+        ref={historySwipes}
         onContextMenu={editFromContext}
         onKeyDown={(e) => {
           if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))
@@ -512,14 +583,7 @@ export default function App() {
             <button onClick={() => show('trash')}>
               <Trash2 size={17} />
               {t('סל מחזור', 'Trash')}
-              {!!trash.length && <span aria-hidden="true">{trash.length}</span>}
-            </button>
-            <button onClick={() => show('archive')}>
-              <Archive size={17} />
-              {t('ארכיון שדות', 'Field archive')}
-              {!!archived.length && (
-                <span aria-hidden="true">{archived.length}</span>
-              )}
+              {!!trashCount && <span aria-hidden="true">{trashCount}</span>}
             </button>
             <button onClick={() => show('settings')}>
               <Gear size={18} />
@@ -527,7 +591,7 @@ export default function App() {
             </button>
           </div>
         </aside>
-        <main inert={rail === 'drawer'}>
+        <main inert={rail === 'drawer'} aria-busy={busy}>
           <nav aria-label={t('נתיב ניווט', 'Breadcrumbs')}>
             {!rail && (
               <button
@@ -688,33 +752,8 @@ export default function App() {
             </>
           ) : popup === 'search' ? (
             <SearchPanel />
-          ) : popup === 'archive' ? (
-            <FieldArchive fields={archived} />
           ) : popup === 'trash' ? (
-            <>
-              <h2 id="modal-heading">{t('סל מחזור', 'Trash')}</h2>
-              {!trash.length && <p>{t('סל המחזור ריק', 'Trash is empty')}</p>}
-              {trash.map((x) => (
-                <div className="trashrow" key={x.id}>
-                  <bdi>{x.name}</bdi>
-                  {x.parent_id && !paths.has(x.parent_id) ? (
-                    <small>
-                      {t('יש לשחזר קודם את פריט האב', 'Restore parent first')}
-                    </small>
-                  ) : (
-                    <button
-                      className="btn"
-                      onClick={async () => {
-                        if (await write('/items/' + x.id + '/restore', {}))
-                          close()
-                      }}
-                    >
-                      {t('שחזור', 'Restore')}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </>
+            <Trash items={trash} fields={archived} close={close} />
           ) : 'field' in popup ? (
             <FieldEditor field={popup.field} close={close} />
           ) : (

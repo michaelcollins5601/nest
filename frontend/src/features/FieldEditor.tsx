@@ -1,5 +1,6 @@
+import { useReorder } from './reorder'
 import { useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Plus, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Plus, Trash2, X } from 'lucide-react'
 import { useNest, type Field, type Kind, type Option } from '../shared'
 import Select from './Select'
 import './fields.css'
@@ -81,6 +82,10 @@ export default function FieldEditor({
   function update(next: DraftOption[]) {
     setChoices({ ...choices, [kind]: next })
   }
+  const optionIds = options?.map((o, i) => o.id ?? String(i)) ?? []
+  const dragOption = useReorder('vertical', optionIds, (next) => {
+    if (options) update(next.map((id) => options[optionIds.indexOf(id)]))
+  })
   function change(index: number, patch: Partial<DraftOption>) {
     update(options!.map((o, i) => (i === index ? { ...o, ...patch } : o)))
   }
@@ -199,8 +204,13 @@ export default function FieldEditor({
                 : t('העברה לארכיון', 'Archive')
               : t('הסרה', 'Remove')
             return (
-              <div key={o.id ?? i} className="option-edit">
+              <div
+                key={o.id ?? i}
+                className="option-edit"
+                {...dragOption(optionIds[i], o.label || t('אפשרות', 'Option'))}
+              >
                 <input
+                  data-order-input=""
                   ref={i === options.length - 1 ? lastOption : undefined}
                   className="input"
                   dir="auto"
@@ -276,8 +286,8 @@ export default function FieldEditor({
             disabled={busy}
             onClick={() => void save(true)}
           >
-            <Archive size={15} />
-            {t('לארכיון', 'Archive')}
+            <Trash2 size={15} />
+            {t('העברה לסל המחזור', 'Move to trash')}
           </button>
         )}
         <button className="btn" type="button" onClick={close}>
