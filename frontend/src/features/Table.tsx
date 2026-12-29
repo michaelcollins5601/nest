@@ -171,7 +171,14 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
             disabled={pending}
             onChange={(ev) => void commit(ev.target.value)}
           >
-            <option value="">{t('ללא ערך', 'No value')}</option>
+            {/* Replace the option so selectedcontent refreshes after clearing. */}
+            <option
+              key={selected ? 'clear' : 'empty'}
+              value=""
+              hidden={!selected}
+            >
+              {selected ? t('ניקוי בחירה', 'Clear selection') : ''}
+            </option>
             {field.options
               .filter((o) => !o.archived || o === selected)
               .map((o) => (

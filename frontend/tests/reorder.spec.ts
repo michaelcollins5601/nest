@@ -300,7 +300,7 @@ test('Choice order can be changed without editing the assigned value', async ({
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(
     page.locator('.choice select').first().locator('option'),
-  ).toHaveText(['No value', 'Done', 'To do', 'In progress'])
+  ).toHaveText(['Clear selection', 'Done', 'To do', 'In progress'])
   await expect(
     page.locator('.choice select').first().locator('option:checked'),
   ).toHaveText('To do')

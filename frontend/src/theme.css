@@ -837,12 +837,16 @@ nav > .workspace-home:is(:hover, :focus-visible) {
   }
 }
 
-/* Keep signs and decimals in reading order while aligning with the UI. */
+/* Align values with their column without reversing signs or decimals. */
 input[type='number'] {
-  text-align: left;
   font-variant-numeric: tabular-nums;
 }
-html[dir='rtl'] input[type='number'] {
+input[type='number'],
+:is(.field-table, .edit-property) input[type='text'] {
+  text-align: left;
+}
+html[dir='rtl'] input[type='number'],
+html[dir='rtl'] :is(.field-table, .edit-property) input[type='text'] {
   text-align: right;
 }
 

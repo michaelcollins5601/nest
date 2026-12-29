@@ -312,9 +312,17 @@
 .field-table .empty {
   color: var(--muted);
 }
+.field-table .choice option[hidden] {
+  display: none;
+}
 .field-table .empty select {
-  font-weight: 400;
+  min-height: 30px;
   background: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .field-table td:not(:hover, :focus-within) .choice.empty svg {
+    opacity: 0;
+  }
 }
 .field-table .archived {
   color: var(--muted);
