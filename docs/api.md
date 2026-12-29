@@ -16,7 +16,7 @@ Include ALL items including trash (trashed_at on independent trash marks only). 
 
 Items now include note and icon strings. PATCH /items/{id} accepts name, icon (up to 16 characters), note and values keyed by field ID. Changes apply atomically. PUT /views/{owner} accepts optional lang (he or en) and creates the initial status field together with Board when absent. Snapshots add can_undo and can_redo. POST /undo and /redo use the usual If-Match revision and an empty JSON object.
 
-GET /search?q= returns results with id, icon and a path array. GET /export returns a Nest version 1 JSON document. POST /import takes {confirm:true,data:document} with If-Match and returns the updated snapshot. Replacement resets history.
+GET /search?q= returns one result per visible matching item with id, icon and a path array. Names rank first, followed by notes and active text fields belonging to the current parent. Content hits include preview with field (label or null for notes), before, match and after strings. GET /export returns a Nest version 1 JSON document. POST /import takes {confirm:true,data:document} with If-Match and returns the updated snapshot. Replacement resets history.
 
 ## Milestone 5
 
@@ -25,3 +25,5 @@ PUT /views/{owner} also accepts gallery. Fields now support multi (array of opti
 POST /query is read-only and accepts a JSON rule without If-Match. It returns revision and matches, each with an id and an optional date (null when absent). Dates use the server's local calendar. A rule has a preset (today, week, waiting, urgent), optional scope (ancestor item ID), field_ids, option_ids, auto_due, hide_done, week_start (0 for Sunday through 6 for Saturday), sort (date or name) and group (parent or none). With auto_due enabled and no explicit field IDs, date presets use due roles. Option presets match any selected option in the mapped fields.
 
 POST /smart and PUT /smart/{id} take name and rule. DELETE /smart/{id} removes a view. Use If-Match for these operations. Snapshots and exported files include smart_views with id, name and rule. Older files default to an empty list.
+
+POST /fields/empty-archive requires If-Match and `{"confirm":true}`. It removes all archived fields in the workspace, their options, cell values and relations, and their mappings in saved filters. Items, active fields and saved views remain. The entire operation is undoable in one step.

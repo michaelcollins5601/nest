@@ -47,6 +47,8 @@ import { createContext, useContext } from 'react'
 export type ID = string | null
 export type View = 'gallery' | 'list' | 'board' | 'table'
 export type Context = {
+  pins: string[]
+  togglePin: (id: string) => void
   state: Snapshot
   paths: Map<string, string>
   parent: ID

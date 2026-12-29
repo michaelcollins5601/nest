@@ -1,3 +1,4 @@
+import InlineNote from './InlineNote'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   DndContext,
@@ -222,6 +223,7 @@ function BoardGrid({ field }: { field: Field }) {
           {drag && (
             <div className="board-card board-ghost">
               <CardText item={drag} />
+              {drag.note && <bdi className="note-line">{drag.note}</bdi>}
             </div>
           )}
         </DragOverlay>
@@ -347,6 +349,7 @@ function Card({
       >
         <CardText item={item} />
       </button>
+      {item.note && <InlineNote item={item} />}
       <button
         className="icon board-move"
         id={'move-' + item.id}
@@ -393,11 +396,6 @@ function CardText({ item }: { item: Item }) {
         )}
         <bdi>{item.name}</bdi>
       </span>
-      {item.note && (
-        <bdi className="note-line" aria-hidden="true">
-          {item.note}
-        </bdi>
-      )}
       {(dateText || children > 0) && (
         <span className="board-meta">
           {dateText && (

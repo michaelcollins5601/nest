@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -123,20 +124,60 @@ def edit(db, uid, body):
         set_cell(db, uid, field_id, value)
 
 
+def _preview(text, needle, field=None):
+    folded = text.casefold()
+    start = folded.find(needle)
+    if start < 0:
+        return None
+    end = start + len(needle)
+    # A case-folded character can occupy multiple positions (e.g. ß).
+    if len(folded) != len(text):
+        offset = 0
+        for i, char in enumerate(text):
+            next_offset = offset + len(char.casefold())
+            if offset <= start < next_offset:
+                first = i
+            if next_offset >= end:
+                start, end = first, i + 1
+                break
+            offset = next_offset
+    return dict(field=field,
+                before=('…' if start > 32 else '') + text[max(0, start-32):start],
+                match=text[start:end],
+                after=text[end:end+52] + ('…' if end+52 < len(text) else ''))
+
+
 def search(db, query):
     needle = query.strip().casefold()
-    rows = db.execute("SELECT id,parent_id,name,icon FROM items WHERE trashed_at IS NULL")
-    active = {row['id']: dict(row) for row in rows}
+    rows = db.execute("SELECT id,parent_id,name,icon,note FROM items WHERE trashed_at IS NULL")
+    active = {row['id']: row for row in rows}
+    # Insertion order gives names priority over notes and then text columns.
+    hits = {uid: None for uid, item in active.items() if needle in item['name'].casefold()}
+    if needle:
+        for uid, item in active.items():
+            if uid not in hits and (preview := _preview(item['note'], needle)):
+                hits[uid] = preview
+        for uid, label, raw in db.execute("""
+            SELECT v.item_id, f.label, v.value_json FROM item_values v
+            JOIN fields f ON f.id=v.field_id
+            JOIN items i ON i.id=v.item_id AND i.parent_id IS f.owner_id
+            WHERE f.kind='text' AND f.archived=0 AND i.trashed_at IS NULL
+            ORDER BY f.rowid
+        """):
+            if uid not in hits and (preview := _preview(json.loads(raw), needle, label)):
+                hits[uid] = preview
+
     results = []
-    for item in active.values():
-        if needle not in item['name'].casefold():
-            continue
+    for uid, preview in hits.items():
         trail = []
-        node = item
+        node = active[uid]
         while node:
             trail.append(node['name'])
             if node['parent_id'] is None:
-                results.append(dict(id=item['id'], icon=item['icon'], path=trail[::-1]))
+                result = dict(id=uid, icon=active[uid]['icon'], path=trail[::-1])
+                if preview:
+                    result['preview'] = preview
+                results.append(result)
                 break
             node = active.get(node['parent_id'])
     return results

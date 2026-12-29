@@ -1,5 +1,8 @@
+import { Pinned, PinButton, usePins } from './features/Pins'
+import InlineNote from './features/InlineNote'
 import ItemMenu from './features/ItemMenu'
 import SearchPanel from './features/Search'
+import FieldArchive from './features/FieldArchive'
 import {
   useState,
   useLayoutEffect,
@@ -26,6 +29,7 @@ import {
   PanelRight,
   PanelLeft,
   Trash2,
+  Archive,
   X,
   Search,
   RotateCcw,
@@ -40,7 +44,12 @@ import {
   type View,
 } from './shared'
 import { Settings, useSettings } from './Settings'
-import { Composer, Outline, type Lane } from './features/Outline'
+import {
+  Composer,
+  Outline,
+  type Lane,
+  type CaptureDraft,
+} from './features/Outline'
 import FieldEditor from './features/FieldEditor'
 import Board from './features/Board'
 import Table from './features/Table'
@@ -50,6 +59,7 @@ type Popup =
   | 'path'
   | 'settings'
   | 'trash'
+  | 'archive'
   | 'search'
   | 'actions'
   | { field: Field | undefined }
@@ -106,6 +116,7 @@ function Modal({
 }
 export default function App() {
   const { state, error, setError, write, busy, refresh } = useServer()
+  const pinState = usePins()
   const prefs = useSettings(),
     he = prefs.lang === 'he',
     t = (a: string, b: string) => (he ? a : b)
@@ -126,6 +137,7 @@ export default function App() {
   }, [rail])
   const [popup, show] = useState<Popup | null>(null)
 
+  const [drafts] = useState(() => new Map<ID, CaptureDraft>())
   const [lane, setLane] = useState<Lane | null>(null)
   const pendingView = useRef<{ parent: ID; kind: View } | null>(null)
   const [dismissed, setDismissed] = useState(false)
@@ -162,11 +174,12 @@ export default function App() {
   }, [title])
   useEffect(() => {
     function back() {
-      navigate(locationID())
+      const destination = locationID()
+      navigate(destination)
       if (compact()) setRail(null)
       setDismissed(false)
       show(null)
-      setLane(null)
+      setLane(drafts.get(destination)?.lane ?? null)
       requestAnimationFrame(() => {
         document
           .getElementById(history.state?.focus)
@@ -188,6 +201,7 @@ export default function App() {
         !e.defaultPrevented &&
         compact() &&
         railCloser.current &&
+        !railCloser.current.closest('[inert]') &&
         !document.querySelector('dialog[open], :popover-open')
       )
         hideRail()
@@ -248,7 +262,7 @@ export default function App() {
           ? '/items/' + id
           : '/',
     )
-    setLane(null)
+    setLane(drafts.get(id)?.lane ?? null)
     navigate(id)
     setDismissed(false)
     window.scrollTo(0, 0)
@@ -277,7 +291,11 @@ export default function App() {
     )
     if (pendingView.current === request) {
       pendingView.current = null
-      if (saved) setLane((current) => (current === lane ? null : current))
+      if (saved && locationID() === parent) {
+        setLane((current) =>
+          current === lane ? (drafts.has(parent) ? {} : null) : current,
+        )
+      }
     }
   }
   const warning = error && (
@@ -345,6 +363,7 @@ export default function App() {
     menu(item)
   }
   const trash = state.items.filter((x) => x.trashed_at)
+  const archived = state.fields.filter((field) => field.archived)
   const Next = he ? ChevronLeft : ChevronRight
   const SidebarIcon = he ? PanelRight : PanelLeft
   const tabs = (
@@ -378,6 +397,7 @@ export default function App() {
     )
   const composer = (
     <Composer
+      drafts={drafts}
       table={view === 'table'}
       lane={activeLane ? lane : {}}
       cancel={() => {
@@ -390,6 +410,7 @@ export default function App() {
   return (
     <Workspace.Provider
       value={{
+        ...pinState,
         state,
         paths,
         parent,
@@ -414,82 +435,86 @@ export default function App() {
             editFromContext(e)
         }}
       >
-        {rail && (
-          <>
-            <button
-              className="scrim"
-              tabIndex={-1}
-              aria-label={t('סגירת תפריט', 'Close sidebar')}
-              onClick={hideRail}
-            />
-            <aside>
-              <div className="brand">
-                <button onClick={() => open(null)}>
-                  <span className="mark">
-                    <Layers size={24} />
-                  </span>
-                  Nest
-                </button>
-                <button
-                  className="icon"
-                  ref={railCloser}
-                  aria-label={t('הסתרת סרגל', 'Hide sidebar')}
-                  onClick={hideRail}
-                >
-                  <SidebarIcon size={18} />
-                </button>
-              </div>
-              <button
-                className="quick"
-                onClick={() => {
-                  show('search')
-                }}
-              >
-                <Search size={17} />
-                {t('חיפוש', 'Search')}
-                <kbd>⌘ K</kbd>
-              </button>
-              <button
-                className="smart-link"
-                aria-pressed={!!smartKey}
-                onClick={() => open('smart:today')}
-              >
-                <ListFilter size={17} />
-                {t('תצוגות חכמות', 'Smart views')}
-              </button>
-              <div className="space-name">
-                <button onClick={() => open(null)}>
-                  <LayoutGrid size={17} />
-                  {home}
-                </button>
-                <button
-                  className="icon"
-                  aria-label={t('פריט ראשי חדש', 'New root item')}
-                  onClick={() => {
-                    open(null)
-                    add()
-                  }}
-                >
-                  <Plus size={19} />
-                </button>
-              </div>
-              <Outline rail />
-              <div className="foot">
-                <button onClick={() => show('trash')}>
-                  <Trash2 size={17} />
-                  {t('סל מחזור', 'Trash')}
-                  {!!trash.length && (
-                    <span aria-hidden="true">{trash.length}</span>
-                  )}
-                </button>
-                <button onClick={() => show('settings')}>
-                  <Gear size={18} />
-                  {t('הגדרות', 'Settings')}
-                </button>
-              </div>
-            </aside>
-          </>
+        {rail === 'drawer' && (
+          <button
+            className="scrim"
+            tabIndex={-1}
+            aria-label={t('סגירת תפריט', 'Close sidebar')}
+            onClick={hideRail}
+          />
         )}
+        <aside inert={!rail}>
+          <div className="brand">
+            <button onClick={() => open(null)}>
+              <span className="mark">
+                <Layers size={24} />
+              </span>
+              Nest
+            </button>
+            <button
+              className="icon"
+              ref={railCloser}
+              aria-label={t('הסתרת סרגל', 'Hide sidebar')}
+              onClick={hideRail}
+            >
+              <SidebarIcon size={18} />
+            </button>
+          </div>
+          <button
+            className="quick"
+            onClick={() => {
+              show('search')
+            }}
+          >
+            <Search size={17} />
+            {t('חיפוש', 'Search')}
+            <kbd>⌘ K</kbd>
+          </button>
+          <button
+            className="smart-link"
+            aria-pressed={!!smartKey}
+            onClick={() => open('smart:today')}
+          >
+            <ListFilter size={17} />
+            {t('תצוגות חכמות', 'Smart views')}
+          </button>
+          <Pinned index={index} route={route} />
+          <div className="space-name">
+            <button onClick={() => open(null)}>
+              <LayoutGrid size={17} />
+              {home}
+            </button>
+            <button
+              className="icon"
+              aria-label={t('פריט ראשי חדש', 'New root item')}
+              onClick={() => {
+                open(null)
+                add()
+              }}
+            >
+              <Plus size={19} />
+            </button>
+          </div>
+          <Outline rail />
+          <div className="foot">
+            <button onClick={() => show('trash')}>
+              <Trash2 size={17} />
+              {t('סל מחזור', 'Trash')}
+              {!!trash.length && <span aria-hidden="true">{trash.length}</span>}
+            </button>
+            <button onClick={() => show('archive')}>
+              <Archive size={17} />
+              {t('ארכיון שדות', 'Field archive')}
+              {!!archived.length && (
+                <span aria-hidden="true">{archived.length}</span>
+              )}
+            </button>
+            <button onClick={() => show('settings')}>
+              <Gear size={18} />
+              {t('הגדרות', 'Settings')}
+            </button>
+          </div>
+        </aside>
         <main inert={rail === 'drawer'}>
           <nav aria-label={t('נתיב ניווט', 'Breadcrumbs')}>
             {!rail && (
@@ -576,6 +601,7 @@ export default function App() {
                     title
                   )}
                 </h1>
+                {current && <PinButton id={current.id} name={current.name} />}
                 <button
                   className="btn primary new"
                   data-testid="new"
@@ -586,9 +612,11 @@ export default function App() {
                 </button>
               </div>
               {current?.note && (
-                <p className="page-note" dir="auto">
-                  {current.note}
-                </p>
+                <InlineNote
+                  key={'note-' + current.id}
+                  item={current}
+                  className="page-note"
+                />
               )}
               <div className="tabs">{tabs}</div>
               <div key={parent ?? 'root'} className="surface">
@@ -648,6 +676,8 @@ export default function App() {
             </>
           ) : popup === 'search' ? (
             <SearchPanel />
+          ) : popup === 'archive' ? (
+            <FieldArchive fields={archived} />
           ) : popup === 'trash' ? (
             <>
               <h2 id="modal-heading">{t('סל מחזור', 'Trash')}</h2>

@@ -133,9 +133,12 @@ test('Workspace links highlight without shifting in both directions', async ({
       const box = await link.boundingBox()
       const reference = page.locator('aside .foot button').first()
       await reference.hover()
-      const neutral = await reference.evaluate(
-        (el) => getComputedStyle(el).backgroundColor,
-      )
+      const neutral = await reference.evaluate(async (el) => {
+        await Promise.all(
+          el.getAnimations().map((animation) => animation.finished),
+        )
+        return getComputedStyle(el).backgroundColor
+      })
       await link.hover()
       await expect(link).toHaveCSS('background-color', neutral)
       await expect(link).toHaveCSS(

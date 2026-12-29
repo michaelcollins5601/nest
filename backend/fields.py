@@ -43,6 +43,33 @@ class Cell(Payload):
     value: str | int | float | bool | list[str] | None
 
 
+class EmptyArchive(Payload):
+    confirm: bool
+
+
+def empty_archive(db):
+    """Remove archived columns and their references as a single undoable edit."""
+    removed = {r[0] for r in db.execute("SELECT id FROM fields WHERE archived=1")}
+    if not removed:
+        return
+    options = {r[0] for r in db.execute("""
+        SELECT id FROM options WHERE field_id IN (SELECT id FROM fields WHERE archived=1)
+    """)}
+    for uid, raw in db.execute("SELECT id, rule FROM smart_views").fetchall():
+        rule = json.loads(raw)
+        if removed.isdisjoint(rule["field_ids"]):
+            continue
+        rule["field_ids"] = [fid for fid in rule["field_ids"] if fid not in removed]
+        rule["option_ids"] = [oid for oid in rule["option_ids"] if oid not in options]
+        # Losing the last explicit date must not broaden the filter to all due dates.
+        if not rule["field_ids"] and rule["preset"] in ("today", "week"):
+            rule["auto_due"] = False
+        db.execute("UPDATE smart_views SET rule=? WHERE id=?", (json.dumps(rule), uid))
+    for table in ("relations", "item_values", "options"):
+        db.execute(f"DELETE FROM {table} WHERE field_id IN (SELECT id FROM fields WHERE archived=1)")
+    db.execute("DELETE FROM fields WHERE archived=1")
+
+
 def get_field(db, field_id):
     field = db.execute("SELECT * FROM fields WHERE id=?", (field_id,)).fetchone()
     if field is None:

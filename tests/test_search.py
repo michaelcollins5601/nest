@@ -28,3 +28,28 @@ class Search(Workspace):
         from backend import db
         with db.transaction(next(self.db.parent.glob('*.before-import-*.bak'))) as conn:
             self.assertEqual(db.snapshot(conn)['items'][0]['name'],'after')
+
+    def test_content_matches_are_ranked_scoped_and_previewed(self):
+        parent = self.add('Class')
+        note, text = self.add('Notes', parent), self.add('Source', parent)
+        title = self.add('Straße', parent)
+        self.write('/fields', owner_id=parent, label='Details', kind='text')
+        field = self.state['fields'][-1]['id']
+        for uid in (note, text, title):
+            self.value(uid, field, 'תוכן Straße')
+        self.write(f'/items/{note}', method='PATCH', note='ß' * 150 + ' Straße ' + 'x' * 150)
+
+        def results():
+            return self.client.get('/api/search', params={'q':'STRASSE'}).json()['results']
+        hits = results()
+        self.assertEqual([h['id'] for h in hits], [title, note, text])
+        self.assertEqual(hits[1]['preview']['match'], 'Straße')
+        self.assertLess(len(hits[1]['preview']['before']), 60)
+        self.assertEqual(hits[2]['preview']['field'], 'Details')
+        self.write(f'/items/{text}/move', parent_id=None, before_id=None)
+        self.assertEqual([h['id'] for h in results()], [title, note])
+        self.write(f'/items/{text}/move', parent_id=parent, before_id=None)
+        self.write('/fields/' + field, method='PATCH', archived=True)
+        self.assertEqual([h['id'] for h in results()], [title, note])
+        self.write(f'/items/{parent}/trash')
+        self.assertEqual(results(), [])

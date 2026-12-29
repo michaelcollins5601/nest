@@ -327,20 +327,48 @@
   padding-block: 10px;
   align-items: start;
 }
-.table-actions details {
-  font-size: 14px;
+.field-archive ul {
+  /* Leave room for the warning and both actions in landscape. */
+  max-height: clamp(68px, 94dvh - 232px, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 16px;
+}
+.field-archive li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.field-archive li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+}
+.field-archive li span,
+.field-archive small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.field-archive li span {
+  font-weight: 600;
+}
+.field-archive small {
   color: var(--muted);
-  max-width: 100%;
-}
-.table-actions details .btn {
-  max-width: 100%;
-  white-space: normal;
+  font-size: 14px;
   overflow-wrap: anywhere;
-  text-align: start;
 }
-.table-actions summary {
-  cursor: pointer;
-  padding-block: 8px;
+.field-archive [role='status'] {
+  color: var(--muted);
+}
+.field-archive [role='alert'] {
+  margin-bottom: 16px;
+}
+.field-archive .danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--card));
 }
 @media (max-width: 600px) {
   .field-table .item-link {

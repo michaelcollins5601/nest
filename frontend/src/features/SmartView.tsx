@@ -1,3 +1,5 @@
+import QuickActions from './QuickActions'
+import { PinButton } from './Pins'
 import { useEffect, useState } from 'react'
 import Select from './Select'
 import {
@@ -194,6 +196,12 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
       open('smart:' + rule.preset)
   }
   const items = new Map(state.items.map((i) => [i.id, i]))
+  const byOwner = new Map<string | null, Field[]>()
+  for (const f of state.fields) {
+    if (f.archived) continue
+    if (!byOwner.has(f.owner_id)) byOwner.set(f.owner_id, [])
+    byOwner.get(f.owner_id)!.push(f)
+  }
   const groups = new Map<string | null, Match[]>()
   for (const match of results ?? []) {
     const key =
@@ -211,6 +219,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
         <h1>
           <bdi>{saved?.name ?? labels[rule.preset]}</bdi>
         </h1>
+        {saved && <PinButton id={'smart:' + saved.id} name={saved.name} />}
         <small aria-live="polite">{results?.length}</small>
       </div>
       <div className="smart-bar">
@@ -449,12 +458,18 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             if (!x) return null
             return (
               <div className="smart-row" data-item={id} key={id}>
-                <button onClick={() => open(id)}>
+                <button className="smart-open" onClick={() => open(id)}>
                   <bdi>
                     {x.icon} {x.name}
                   </bdi>
                   {rule.group === 'none' && <small>{path(x.parent_id)}</small>}
                 </button>
+                <QuickActions
+                  item={x}
+                  fields={byOwner.get(x.parent_id) ?? []}
+                  date={date}
+                  dateIds={byDate(rule.preset) ? ids : null}
+                />
                 {date && (
                   <time dateTime={date}>
                     {new Date(date + 'T12:00').toLocaleDateString(locale, {

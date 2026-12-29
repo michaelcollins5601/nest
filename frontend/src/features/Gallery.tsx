@@ -1,3 +1,4 @@
+import InlineNote from './InlineNote'
 import { useState } from 'react'
 import { FileText, Folder, Plus, SlidersHorizontal } from 'lucide-react'
 import { useNest } from '../shared'
@@ -75,7 +76,7 @@ function Cards({ storageKey }: { storageKey: string }) {
               onClick={(e) => {
                 if (
                   (e.target instanceof Element &&
-                    e.target.closest('a,button')) ||
+                    e.target.closest('a,button,textarea')) ||
                   !window.getSelection()?.isCollapsed
                 )
                   return
@@ -98,7 +99,7 @@ function Cards({ storageKey }: { storageKey: string }) {
                 </button>
                 {count > 0 && <small>{count}</small>}
               </div>
-              {item.note && <p dir="auto">{item.note}</p>}
+              {item.note && <InlineNote item={item} className="gallery-note" />}
               <dl>
                 {visible
                   .filter((f) => item.values[f.id] != null)

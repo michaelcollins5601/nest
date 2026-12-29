@@ -1,3 +1,4 @@
+import { PinButton } from './Pins'
 import Select from './Select'
 import IconPicker from './IconPicker'
 import { Many, RichValue } from './RichValue'
@@ -209,6 +210,7 @@ export default function ItemMenu({
             </div>
           ))}
           <div className="edit-save">
+            <PinButton id={x.id} name={x.name} />
             <button className="btn" onClick={close} type="button">
               {t('ביטול', 'Cancel')}
             </button>

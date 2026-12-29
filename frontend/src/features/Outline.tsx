@@ -1,3 +1,4 @@
+import InlineNote from './InlineNote'
 import {
   useState,
   useRef,
@@ -157,6 +158,10 @@ export function Outline({ rail = false }: { rail?: boolean }) {
             }}
             draggable={!edit}
             onDragStart={(e) => {
+              if (e.currentTarget.querySelector('.note-editor')) {
+                e.preventDefault()
+                return
+              }
               e.dataTransfer.setData('application/x-nest', x.id)
               e.dataTransfer.effectAllowed = 'move'
             }}
@@ -219,35 +224,33 @@ export function Outline({ rail = false }: { rail?: boolean }) {
                 onKeyDown={(e) => void keys(e, x)}
               />
             ) : (
-              <button
-                id={rowId(x.id)}
-                title={rail ? x.name : undefined}
-                className="tree-name"
-                data-id={x.id}
-                onClick={() => open(x.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'F2') {
-                    e.preventDefault()
-                    rename(x)
-                  }
-                }}
-              >
-                {x.icon ? (
-                  <bdi className="custom-symbol" aria-hidden="true">
-                    {x.icon}
-                  </bdi>
-                ) : (
-                  <Glyph size={rail ? 17 : 19} />
-                )}
-                <span className="name-copy">
-                  <bdi>{x.name}</bdi>
-                  {!rail && x.note && (
-                    <bdi className="note-line" aria-hidden="true">
-                      {x.note}
+              <div className="outline-entry">
+                <button
+                  id={rowId(x.id)}
+                  title={rail ? x.name : undefined}
+                  className="tree-name"
+                  data-id={x.id}
+                  onClick={() => open(x.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'F2') {
+                      e.preventDefault()
+                      rename(x)
+                    }
+                  }}
+                >
+                  {x.icon ? (
+                    <bdi className="custom-symbol" aria-hidden="true">
+                      {x.icon}
                     </bdi>
+                  ) : (
+                    <Glyph size={rail ? 17 : 19} />
                   )}
-                </span>
-              </button>
+                  <span className="name-copy">
+                    <bdi>{x.name}</bdi>
+                  </span>
+                </button>
+                {!rail && x.note && <InlineNote item={x} />}
+              </div>
             )}
             {!rail && !!count && <small>{count}</small>}
           </div>
@@ -257,22 +260,37 @@ export function Outline({ rail = false }: { rail?: boolean }) {
   )
 }
 export type Lane = { field_id?: string; option_id?: string | null }
+export type CaptureDraft = {
+  text: string
+  lane: Lane
+  failed: string
+  retry: { name: string; id: string } | null
+}
 export function Composer({
+  drafts,
   table,
   lane,
   cancel,
   actions,
 }: {
+  drafts: Map<ID, CaptureDraft>
   table: boolean
   lane: Lane
   cancel: () => void
   actions: () => void
 }) {
   const { state, parent, t, write, items } = useNest()
-  const [draft, setDraft] = useState('')
-  const id = useRef<{ name: string; id: string } | null>(null)
+  // Persist between branch visits without writing unfinished items to SQLite.
+  const cached = drafts.get(parent)
+  const [draft, setDraft] = useState(cached?.text ?? '')
+  const id = useRef(cached?.retry ?? null)
   const input = useRef<HTMLInputElement>(null)
-  const [failed, setFailed] = useState('')
+  const [failed, setFailed] = useState(cached?.failed ?? '')
+  useLayoutEffect(() => {
+    if (draft || failed)
+      drafts.set(parent, { text: draft, lane, failed, retry: id.current })
+    else drafts.delete(parent)
+  }, [draft, failed, lane, parent, drafts])
   const [showHint, setShowHint] = useState(false)
   const label = state.fields
     .find((f) => f.id === lane.field_id)
@@ -349,6 +367,7 @@ export function Composer({
               void commit()
             }
             if (e.key === 'Escape') {
+              drafts.delete(parent)
               setDraft('')
               cancel()
               e.currentTarget.blur()

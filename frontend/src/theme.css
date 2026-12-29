@@ -154,11 +154,14 @@ nav button:hover {
   color: var(--on-accent);
 }
 .shell {
+  overflow-x: clip;
   display: flex;
   min-height: 100dvh;
 }
 aside {
-  width: 248px;
+  --rail-width: 248px;
+  width: var(--rail-width);
+  --slide: 190ms cubic-bezier(0.22, 0.65, 0.3, 1);
   position: sticky;
   inset-block-start: 0;
   height: 100dvh;
@@ -841,4 +844,105 @@ input[type='number'] {
 }
 html[dir='rtl'] input[type='number'] {
   text-align: right;
+}
+
+.matches .match-preview {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.matches .match-preview bdi {
+  display: inline;
+}
+.match-preview mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink);
+  font-weight: 650;
+  border-radius: 3px;
+}
+
+.pinned {
+  margin-top: 14px;
+  flex: none;
+}
+.pinned h3 {
+  margin: 0 10px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pinned > div {
+  max-height: min(22dvh, 240px);
+  overflow: auto;
+  padding: 3px;
+}
+.pin-row {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.pin-row:hover {
+  background: var(--hover);
+}
+.pin-open {
+  justify-content: start;
+  text-align: start;
+  flex: 1;
+  min-width: 0;
+  padding: 7px;
+  font-weight: 500;
+  font-size: 15px;
+}
+.pin-open bdi:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-row:has([aria-current]) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.pin-toggle:hover,
+.pin-toggle[aria-pressed='true'] {
+  color: var(--accent);
+}
+.edit-save .pin-toggle {
+  margin-inline-end: auto;
+  align-self: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pin-row:not(:hover, :focus-within) .pin-toggle {
+    opacity: 0;
+  }
+}
+@media (max-width: 599px), (pointer: coarse) {
+  .pin-open {
+    min-height: 44px;
+  }
+}
+
+aside[inert] {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  aside[inert] {
+    margin-inline-start: calc(-1 * var(--rail-width));
+  }
+}
+@media (max-width: 899px) {
+  aside[inert] {
+    transform: translateX(-100%);
+  }
+  [dir='rtl'] aside[inert] {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  aside[inert] {
+    transition:
+      transform var(--slide),
+      margin-inline-start var(--slide),
+      visibility 0s 190ms;
+  }
 }

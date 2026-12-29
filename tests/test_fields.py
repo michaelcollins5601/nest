@@ -48,3 +48,53 @@ class Fields(Workspace):
         self.value(uid, field, None, 422)
         self.write(f'/fields/{field}', method='PATCH', archived=False)
         self.value(uid, field, None)
+
+    def test_empty_archive_requires_confirmation_and_current_revision(self):
+        field = self.field('text')
+        previous = str(self.state['revision'])
+        self.write(f'/fields/{field}', method='PATCH', archived=True)
+        for data in ({}, {'confirm': False}, {'confirm': 'true'}):
+            self.write('/fields/empty-archive', status=422, **data)
+        response = self.client.post('/api/fields/empty-archive', json={'confirm': True},
+                                    headers={'If-Match': previous})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.state, self.client.get('/api/state').json())
+
+    def test_empty_archive_preserves_items_and_active_fields_and_supports_undo(self):
+        owner = self.add('Course')
+        item = self.add('Read', parent=owner)
+        active = self.field('number', owner)
+        self.value(item, active, 0)
+        relation = self.field('relation', owner)
+        self.value(item, relation, [owner])
+        choice = self.field('status', owner, options=[dict(label='Waiting')])
+        option = self.state['fields'][-1]['options'][0]['id']
+        self.value(item, choice, option)
+        due = self.field('date')
+        self.value(owner, due, '2027-01-05')
+        self.write('/smart', name='Waiting', rule=dict(preset='waiting', field_ids=[choice],
+                                                      option_ids=[option]))
+        self.write('/smart', name='Dates', rule=dict(preset='today', field_ids=[due]))
+        for fid in (relation, choice, due):
+            self.write(f'/fields/{fid}', method='PATCH', archived=True)
+        self.write(f'/items/{item}/trash')
+        self.write('/fields/empty-archive', confirm=True)
+        self.assertEqual([f['id'] for f in self.state['fields']], [active])
+        self.assertEqual(self.item(item)['values'], {active: 0})
+        self.assertTrue(self.item(item)['trashed_at'])
+        self.assertEqual(self.item(owner)['values'], {})
+        rules = [v['rule'] for v in self.state['smart_views']]
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            self.assertEqual(rule['field_ids'], [])
+            self.assertEqual(rule['option_ids'], [])
+        self.assertFalse(rules[1]['auto_due'])
+        self.restart()
+        self.write('/undo')
+        self.assertEqual(self.item(item)['values'], {active: 0, relation: [owner], choice: option})
+        self.assertEqual(self.state['smart_views'][0]['rule']['option_ids'], [option])
+        self.assertEqual(self.item(owner)['values'][due], '2027-01-05')
+        self.write('/redo')
+        exported = self.client.get('/api/export').json()
+        self.write('/import', confirm=True, data=exported)
+        self.assertEqual(self.item(item)['values'], {active: 0})

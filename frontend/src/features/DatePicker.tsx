@@ -8,7 +8,7 @@ import {
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useNest } from '../shared'
 
-const iso = (date: Date) =>
+export const iso = (date: Date) =>
   [
     String(date.getFullYear()).padStart(4, '0'),
     String(date.getMonth() + 1).padStart(2, '0'),

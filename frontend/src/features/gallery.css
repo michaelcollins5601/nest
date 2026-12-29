@@ -99,7 +99,7 @@
 }
 .gallery-add,
 .gallery-heading small,
-.gallery-card p,
+.gallery-card .gallery-note,
 .gallery-card dt,
 .gallery-progress {
   color: var(--muted);
@@ -107,7 +107,7 @@
 .gallery-add {
   border-style: dashed;
 }
-.gallery-card p {
+.gallery-card .gallery-note {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;

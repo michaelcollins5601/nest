@@ -140,6 +140,12 @@ def create_app(db_path: Path) -> FastAPI:
     def add_field(request: Request, body: fields.NewField):
         return mutate(request, lambda c: fields.create(c, body))
 
+    @app.post("/api/fields/empty-archive")
+    def empty_field_archive(request: Request, body: fields.EmptyArchive):
+        if not body.confirm:
+            return error(422, "Confirm emptying the field archive first")
+        return mutate(request, fields.empty_archive)
+
     @app.patch("/api/fields/{field_id}")
     def edit_field(request: Request, field_id: str, body: fields.EditField):
         return mutate(request, lambda c: fields.edit(c, field_id, body))

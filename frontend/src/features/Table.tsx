@@ -1,3 +1,4 @@
+import InlineNote from './InlineNote'
 import { Many, LinkValue } from './RichValue'
 import { Tags, Link2, Network } from 'lucide-react'
 import DatePicker from './DatePicker'
@@ -5,7 +6,6 @@ import Select from './Select'
 import { shade } from '../shared'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import {
-  ArchiveRestore,
   CalendarDays,
   ChevronDown,
   FileText,
@@ -122,11 +122,6 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
           )}
           <span className="name-copy">
             <bdi>{item.name}</bdi>
-            {item.note && (
-              <bdi className="note-line" aria-hidden="true">
-                {item.note}
-              </bdi>
-            )}
           </span>
           {count > 0 && <small>{count}</small>}
         </button>
@@ -257,6 +252,9 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
     <td>
       <div className="cell">
         {control()}
+        {!field && draft === undefined && item.note && (
+          <InlineNote item={item} />
+        )}
         {field?.kind === 'url' && (
           <LinkValue iconOnly value={String(saved ?? '')} />
         )}
@@ -290,11 +288,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
 }
 
 export default function Table({ composing }: { composing: boolean }) {
-  const { state, parent, items, fields, t, editField, add, write, busy } =
-    useNest()
-  const archived = state.fields.filter(
-    (f) => f.archived && f.owner_id === parent,
-  )
+  const { items, fields, t, editField, add } = useNest()
   const addLabel = t('הוספת שדה', 'Add field')
   return (
     <>
@@ -367,34 +361,12 @@ export default function Table({ composing }: { composing: boolean }) {
           </tbody>
         </table>
       </div>
-      {(!composing || archived.length > 0) && (
+      {!composing && (
         <div className="field-actions table-actions">
-          {!composing && (
-            <button className="btn" onClick={() => add()}>
-              <Plus size={16} />
-              {t('הוספת פריט', 'Add item')}
-            </button>
-          )}
-          {archived.length > 0 && (
-            <details>
-              <summary>
-                {t('שדות בארכיון', 'Archived fields')} ({archived.length})
-              </summary>
-              {archived.map((f) => (
-                <button
-                  key={f.id}
-                  className="btn"
-                  disabled={busy}
-                  onClick={() =>
-                    void write('/fields/' + f.id, { archived: false }, 'PATCH')
-                  }
-                >
-                  <ArchiveRestore size={16} />
-                  {t('שחזור', 'Restore')} <bdi>{f.label}</bdi>
-                </button>
-              ))}
-            </details>
-          )}
+          <button className="btn" onClick={() => add()}>
+            <Plus size={16} />
+            {t('הוספת פריט', 'Add item')}
+          </button>
         </div>
       )}
     </>

@@ -1,7 +1,17 @@
 import { useState, useEffect } from 'react'
 import { useNest } from '../shared'
 
-type Match = { id: string; icon: string; path: string[] }
+type Match = {
+  id: string
+  icon: string
+  path: string[]
+  preview?: {
+    field: string | null
+    before: string
+    match: string
+    after: string
+  }
+}
 export default function SearchPanel() {
   const { t, open } = useNest()
   const [query, setQuery] = useState('')
@@ -38,8 +48,14 @@ export default function SearchPanel() {
       <input
         className="input w-full"
         dir="auto"
-        aria-label={t('חיפוש לפי שם', 'Search by name')}
-        placeholder={t('חיפוש לפי שם', 'Search by name')}
+        aria-label={t(
+          'חיפוש לפי שם, הערה או שדה טקסט',
+          'Search by name, note or text field',
+        )}
+        placeholder={t(
+          'חיפוש לפי שם, הערה או שדה טקסט',
+          'Search by name, note or text field',
+        )}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
@@ -79,6 +95,17 @@ export default function SearchPanel() {
               <bdi>
                 {hit.icon} {hit.path.at(-1)}
               </bdi>
+              {hit.preview && (
+                <span className="match-preview">
+                  <bdi>{hit.preview.field ?? t('הערות', 'Notes')}</bdi>
+                  {' · '}
+                  <bdi>
+                    {hit.preview.before}
+                    <mark>{hit.preview.match}</mark>
+                    {hit.preview.after}
+                  </bdi>
+                </span>
+              )}
               {hit.path.length > 1 && (
                 <bdi className="match-path">
                   {hit.path.slice(0, -1).join(' / ')}

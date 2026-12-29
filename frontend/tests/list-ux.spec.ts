@@ -123,13 +123,16 @@ test('The emoji picker fits landscape and Hebrew notes align with English titles
   await page.getByRole('button', { name: '📚' }).click()
   await page.getByLabel('Notes', { exact: true }).fill('הערה')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(row).toContainText('הערה')
-  const edges = await row.locator('.name-copy > bdi').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const r = document.createRange()
-      r.selectNodeContents(node)
-      return r.getBoundingClientRect().left
-    }),
-  )
+  const entry = row.locator('..')
+  await expect(entry.locator('.inline-note')).toHaveText('הערה')
+  const edges = await entry
+    .locator('.name-copy > bdi, .inline-note > bdi')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const r = document.createRange()
+        r.selectNodeContents(node)
+        return r.getBoundingClientRect().left
+      }),
+    )
   expect(edges[0]).toBeCloseTo(edges[1], 0)
 })

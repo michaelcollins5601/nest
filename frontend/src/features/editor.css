@@ -216,3 +216,87 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.inline-note {
+  text-align: start;
+  border-radius: 5px;
+  cursor: text;
+}
+.inline-note:hover,
+.inline-note:focus-visible {
+  color: var(--ink);
+  background: var(--hover);
+}
+textarea.note-editor {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 15px;
+  field-sizing: content;
+  min-height: 58px;
+  max-height: 12rem;
+  resize: vertical;
+}
+.note-editor[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.outline-entry {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.outline-entry:has(.inline-note, .note-editor) .tree-name {
+  padding-bottom: 0;
+  min-height: 28px;
+}
+.outline-entry .inline-note {
+  margin-inline-start: 29px;
+  margin-bottom: 4px;
+  justify-self: start;
+  max-width: calc(100% - 29px);
+}
+.outline-entry .custom-symbol {
+  width: 19px;
+}
+.field-table .cell:has(.inline-note, .note-editor) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.field-table .cell:has(.inline-note, .note-editor) .item-link {
+  min-height: 28px;
+}
+.field-table .inline-note {
+  margin-inline-start: 29px;
+}
+.board-card:has(.inline-note, .note-editor) {
+  flex-direction: column;
+  padding-bottom: 10px;
+}
+.board-card:has(.inline-note, .note-editor) .board-open {
+  padding-bottom: 5px;
+  min-height: 44px;
+}
+.board-card :is(.inline-note, .note-editor) {
+  margin-inline: 16px;
+  width: calc(100% - 32px);
+}
+@media (max-width: 599px), (pointer: coarse) {
+  .outline-entry .inline-note {
+    margin-inline-start: 24px;
+    max-width: calc(100% - 24px);
+  }
+  .inline-note {
+    min-height: 32px;
+  }
+  textarea.note-editor {
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .field-table .inline-note {
+    margin-inline-start: 2px;
+  }
+}
