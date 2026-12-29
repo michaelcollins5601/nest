@@ -26,7 +26,18 @@ export type Field = {
   archived: boolean
 }
 export type CellValue = string | number | boolean | string[] | null
+export type Attachment = {
+  id: string
+  name: string
+  mime: string
+  size: number
+  text: string
+  display: 'card' | 'preview'
+  align: 'start' | 'center' | 'end'
+  width: number
+}
 export type Item = {
+  attachments?: Attachment[]
   note: string
   icon: string
   id: string

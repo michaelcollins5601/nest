@@ -160,6 +160,11 @@ def search(db, query):
         for uid, item in active.items():
             if uid not in hits and (preview := _preview(item['note'], needle)):
                 hits[uid] = preview
+        for uid, name, text in db.execute("SELECT item_id,name,text FROM attachments ORDER BY item_id,position"):
+            if uid in active and uid not in hits:
+                preview = _preview(text, needle) or _preview(name, needle)
+                if preview:
+                    hits[uid] = preview
         for uid, label, raw in db.execute("""
             SELECT v.item_id, f.label, v.value_json FROM item_values v
             JOIN fields f ON f.id=v.field_id

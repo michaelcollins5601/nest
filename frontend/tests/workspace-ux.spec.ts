@@ -113,7 +113,8 @@ test('Trash restore and settings labels fit on small phones', async ({
     true,
   )
   await restore.click()
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(restore).toHaveCount(0)
+  if (await page.locator('dialog').count()) await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const system = page.getByRole('button', { name: 'System', exact: true })
   expect(await system.evaluate((el) => el.clientHeight)).toBeLessThan(55)

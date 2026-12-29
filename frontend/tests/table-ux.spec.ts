@@ -39,6 +39,7 @@ async function table(page: Page) {
     )
   }
   await page.goto('/items/' + owner)
+  return { owner, write }
 }
 
 test('Long choices, field headers, and archive actions stay inside the table on mobile', async ({
@@ -80,8 +81,10 @@ test('Long choices, field headers, and archive actions stay inside the table on 
   )
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
   const archive = page.getByRole('dialog', { name: 'Trash' })
-  await archive.getByRole('button', { name: 'Fields' }).click()
-  await expect(archive).toContainText(longText)
+  await expect(
+    archive.getByRole('button', { name: 'Fields', exact: true }),
+  ).toHaveCount(0)
+  await expect(archive.getByText(longText, { exact: true })).toBeVisible()
   expect(await archive.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
@@ -194,10 +197,14 @@ test('Field editor focuses an added option and checkboxes have a full touch targ
   await expect(box).toHaveJSProperty('indeterminate', true)
 })
 
-test('Trash keeps fields separate from items and supports undo after emptying fields', async ({
+test('One Trash list shows both kinds and deleting fields leaves items intact', async ({
   page,
 }) => {
-  await table(page)
+  const { owner, write } = await table(page)
+  const item = randomUUID()
+  await write('/items', { id: item, parent_id: owner, name: 'Draft for trash' })
+  await write('/items/' + item + '/trash', {})
+  await page.reload()
   const date = page.locator('th[data-kind=date] button')
   await date.click()
   await page
@@ -209,11 +216,18 @@ test('Trash keeps fields separate from items and supports undo after emptying fi
   const open = page.getByRole('button', { name: 'סל מחזור', exact: true })
   await open.click()
   const dialog = page.getByRole('dialog', { name: 'סל מחזור' })
-  const fields = dialog.getByRole('button', { name: 'שדות', exact: true })
+  await expect(
+    dialog.getByRole('button', { name: /^(שדות|פריטים)$/ }),
+  ).toHaveCount(0)
+  const list = dialog.getByRole('list')
+  const draft = list
+    .getByRole('listitem')
+    .filter({ hasText: 'Draft for trash' })
+  const due = list.getByRole('listitem').filter({ hasText: 'Due' })
+  await expect(draft).toContainText('פריט')
+  await expect(due).toContainText('שדה')
+  await expect(due).toContainText('Field controls')
   const empty = dialog.getByRole('button', { name: 'מחיקת כל השדות שבסל' })
-  await expect(empty).toHaveCount(0)
-  await fields.click()
-  await expect(dialog).toContainText('Field controls')
   await empty.click()
   await dialog.getByRole('button', { name: 'ביטול' }).click()
   await expect(dialog).toContainText('Due')
@@ -222,7 +236,8 @@ test('Trash keeps fields separate from items and supports undo after emptying fi
   await page.setViewportSize({ width: 680, height: 330 })
   await expect(confirm).toBeInViewport({ ratio: 1 })
   await confirm.click()
-  await expect(dialog).toContainText('אין שדות בסל המחזור')
+  await expect(due).toHaveCount(0)
+  await expect(draft).toBeVisible()
   await expect(empty).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('.choice select')).toBeVisible()
@@ -230,8 +245,45 @@ test('Trash keeps fields separate from items and supports undo after emptying fi
   await page.reload()
   await page.getByLabel('ביטול פעולה', { exact: true }).click()
   await open.click()
-  await fields.click()
+  await expect(due).toBeVisible()
   await dialog.getByRole('button', { name: 'שחזור Due', exact: true }).click()
+  await expect(due).toHaveCount(0)
+  await draft.getByRole('button').click()
+  await expect(draft).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(date).toBeVisible()
+  await expect(page.locator('table')).toContainText('Draft for trash')
+})
+
+test('Restoring a parent unlocks its field in the same Trash list', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  const { owner, write } = await table(page)
+  await write('/items/' + owner, { name: 'Review group' }, 'PATCH')
+  const state: Snapshot = await (await page.request.get('/api/state')).json()
+  const date = state.fields.find(
+    (f) => f.owner_id === owner && f.kind === 'date',
+  )!
+  await write(
+    '/fields/' + date.id,
+    { label: 'Review date', archived: true },
+    'PATCH',
+  )
+  await write('/items/' + owner + '/trash', {})
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Trash', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const row = dialog.getByRole('listitem').filter({ hasText: 'Review date' })
+  const restore = row.getByRole('button')
+  await expect(restore).toBeDisabled()
+  await expect(row).toContainText('Review group')
+  await dialog
+    .getByRole('button', { name: 'Restore Review group', exact: true })
+    .click()
+  await expect(restore).toBeEnabled()
+  await restore.click()
+  await expect(row).toHaveCount(0)
+  await page.goto('/items/' + owner)
+  await expect(page.locator('th[data-kind=date]')).toContainText('Review date')
 })

@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, fields, items, views, history, backup, queries
+from . import db, fields, items, views, history, backup, queries, attachments
 
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -134,6 +134,23 @@ def create_app(db_path: Path) -> FastAPI:
     @app.patch("/api/items/{uid}")
     def rename(request: Request, uid: str, body: items.Details):
         return mutate(request, lambda c: items.edit(c, uid, body))
+
+    @app.post("/api/items/{uid}/attachments")
+    def attach(request: Request, uid: str, body: attachments.Upload):
+        return mutate(request, lambda c: attachments.upload(c, uid, body))
+
+    @app.get("/api/items/{uid}/attachments/{fid}")
+    def get_file(uid: str, fid: str, download: bool = False):
+        with db.transaction(db_path) as conn:
+            return attachments.get(conn, uid, fid, download)
+
+    @app.patch("/api/items/{uid}/attachments/{fid}")
+    def edit_file(request: Request, uid: str, fid: str, body: attachments.Changes):
+        return mutate(request, lambda c: attachments.edit(c, uid, fid, body))
+
+    @app.delete("/api/items/{uid}/attachments/{fid}")
+    def remove_file(request: Request, uid: str, fid: str):
+        return mutate(request, lambda c: attachments.edit(c, uid, fid, None))
 
     @app.post("/api/items/{uid}/move")
     def move(request: Request, uid: str, body: items.Move):

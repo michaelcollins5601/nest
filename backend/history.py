@@ -15,6 +15,7 @@ _KEYS = {
     "views": ("owner_key",),
     "relations": ("source_id", "field_id", "target_id"),
     "smart_views": ("id",),
+    "attachments": ("id",),
 }
 
 
@@ -38,6 +39,11 @@ def record(conn, before):
         if changes:
             delta[table] = changes
     if delta:
+        # Only abandoned uploads lose their last reference when redo is cleared.
+        for (payload,) in conn.execute("SELECT delta FROM history WHERE undone=1"):
+            for old, new in json.loads(payload).get("attachments", []):
+                if old is None:
+                    conn.execute("DELETE FROM file_data WHERE id=?", (new["id"],))
         conn.execute("DELETE FROM history WHERE undone=1")
         conn.execute("INSERT INTO history(delta) VALUES (?)", (json.dumps(delta),))
 

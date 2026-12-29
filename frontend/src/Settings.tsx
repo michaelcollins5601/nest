@@ -3,12 +3,18 @@ import { useState, useLayoutEffect } from 'react'
 import { Sun, Moon, Monitor, Check } from 'lucide-react'
 import { useNest } from './shared'
 const palettes = [
-  ['Ember', '#ce5013', '#302721'],
-  ['Lagoon', '#159e92', '#102b32'],
-  ['Graphite', '#343436', '#88898a'],
-  ['Ocean', '#1369bc', '#193452'],
-  ['Citrus', '#ef7917', '#71341b'],
-  ['Iris', '#7852d4', '#30274a'],
+  'Ember',
+  'Espresso',
+  'Walnut',
+  'Charcoal',
+  'Onyx',
+  'Midnight',
+  'Slate',
+  'Graphite',
+  'Citrus',
+  'Lagoon',
+  'Ocean',
+  'Iris',
 ]
 function pref(key: string, defaultValue: string) {
   const [value, set] = useState(
@@ -23,10 +29,11 @@ function pref(key: string, defaultValue: string) {
   ] as const
 }
 export function useSettings() {
-  const [palette, setPalette] = pref('palette', 'Ember'),
+  const [savedPalette, setPalette] = pref('palette', 'Ember'),
     [mode, setMode] = pref('mode', 'system'),
     [lang, setLang] = pref('lang', 'he'),
     [density, setDensity] = pref('density', 'normal')
+  const palette = palettes.includes(savedPalette) ? savedPalette : 'Ember'
   useLayoutEffect(() => {
     const el = document.documentElement
     el.dir = lang === 'he' ? 'rtl' : 'ltr'
@@ -65,18 +72,13 @@ export function Settings({
       <h2 id="modal-heading">{t('הגדרות', 'Settings')}</h2>
       <h3>{t('פלטת צבעים', 'Palette')}</h3>
       <div className="swatches">
-        {palettes.map(([name, color, bg]) => (
+        {palettes.map((name) => (
           <button
             key={name}
             aria-pressed={p.palette === name}
             onClick={() => p.setPalette(name)}
           >
-            <span
-              style={{
-                background:
-                  'linear-gradient(120deg,' + bg + ' 52%,' + color + ' 52%)',
-              }}
-            >
+            <span data-palette={name} aria-hidden="true">
               {p.palette === name && <Check size={18} />}
             </span>
             {name}

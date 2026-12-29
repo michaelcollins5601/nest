@@ -1,5 +1,6 @@
 """Local, consistent daily copies and a portable workspace format."""
 
+from base64 import b64encode
 from collections import defaultdict
 from contextlib import closing
 from datetime import date, datetime
@@ -12,7 +13,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import Field
 
-from . import db, fields, queries
+from . import db, fields, queries, attachments as files
 from .items import Label, Payload
 
 
@@ -45,6 +46,9 @@ def export(conn: sqlite3.Connection) -> dict:
     snapshot = db.snapshot(conn)
     for item in snapshot["items"]:
         item.pop("progress", None)
+        for file in item.get("attachments", []):
+            data = conn.execute("SELECT data FROM file_data WHERE id=?", (file["id"],)).fetchone()[0]
+            file["data"] = b64encode(data).decode("ascii")
     return dict(smart_views=snapshot["smart_views"], format="nest", version=1, items=snapshot["items"],
                 fields=snapshot["fields"], views=snapshot["views"])
 
@@ -59,6 +63,7 @@ class Item(Payload):
     position: int
     trashed_at: str | None
     note: str
+    attachments: list[files.SavedFile] = Field(default_factory=list)
     icon: Annotated[str, Field(max_length=16)]
     values: dict[ID, str | int | float | bool | list[str]]
 
@@ -151,6 +156,8 @@ def _insert(conn, doc):
 
     # Historical cells can refer to a former parent or an archived option.
     for item in doc.items:
+        for pos, file in enumerate(item.attachments):
+            files.insert(conn, item.id, pos, file)
         for field_id, val in item.values.items():
             column = by_id[field_id]
             if column.kind in ("relation", "multi"):
@@ -195,6 +202,7 @@ def restore(conn: sqlite3.Connection, payload: dict):
     except (KeyError, ValueError, OverflowError, sqlite3.IntegrityError):
         raise HTTPException(422, "Invalid Nest backup") from None
 
-    for table in ("history", "smart_views", "relations", "views", "item_values", "options", "fields", "items"):
+    for table in ("history", "attachments", "file_data", "smart_views", "relations", "views",
+                  "item_values", "options", "fields", "items"):
         conn.execute(f"DELETE FROM {table}")
     _insert(conn, doc)

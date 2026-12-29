@@ -60,6 +60,11 @@ def snapshot(db):
     for uid, field_id, value in db.execute("SELECT item_id, field_id, value_json FROM item_values"):
         by_id[uid]["values"][field_id] = json.loads(value)
     version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 8:
+        for row in db.execute("SELECT * FROM attachments ORDER BY item_id,position"):
+            file = dict(row)
+            file.pop("position")
+            by_id[file.pop("item_id")].setdefault("attachments", []).append(file)
     order = "display_position IS NULL, display_position, rowid" if version >= 7 else "rowid"
     fields = {row["id"]: dict(row, options=[], archived=bool(row["archived"]))
               for row in db.execute(f"SELECT * FROM fields ORDER BY {order}")}

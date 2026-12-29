@@ -1,0 +1,380 @@
+.page-files {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  min-width: 0;
+}
+.page-files:has(.file-slot, .note-editor) {
+  margin-bottom: 12px;
+}
+.page-files .page-note,
+.page-files .note-editor {
+  flex-basis: 100%;
+  min-width: 0;
+  justify-content: start;
+  text-align: start;
+}
+.page-files:has(.file-slot) .page-note {
+  margin: 0;
+}
+.page-files .page-note bdi {
+  min-width: 0;
+}
+.empty-note {
+  min-height: 32px;
+  font-size: 14px;
+  cursor: text;
+  opacity: 0.83;
+}
+.empty-note:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+.attach:not(.icon) {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 36px;
+  padding: 4px 7px;
+  border-radius: 8px;
+}
+.attach:not(.icon):hover {
+  background: var(--soft);
+}
+.file-slot {
+  flex: 0 1 286px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 11px;
+}
+.file-slot.expanded {
+  flex-basis: 100%;
+  display: flex;
+}
+.file-slot[data-align='center'] {
+  justify-content: center;
+}
+.file-slot[data-align='end'] {
+  justify-content: flex-end;
+}
+.file-card {
+  min-width: min(100%, 190px);
+  max-width: 100%;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.file-card:hover,
+.file-slot:has(:popover-open) .file-card {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.file-info,
+.file-open,
+.file-view-head,
+.file-view-head a,
+.file-drop,
+.file-options a,
+.file-width {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.file-info {
+  padding-inline-end: 6px;
+  gap: 3px;
+}
+.file-open {
+  min-width: 0;
+  flex: 1;
+  justify-content: start;
+  padding: 8px;
+  text-align: start;
+}
+.file-open:focus-visible {
+  outline-offset: -3px;
+}
+.file-slot[data-order-group] :is(.file-open, .file-photo) {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.file-slot:not(.expanded) .image-card {
+  display: flex;
+  align-items: center;
+}
+.image-card .file-info {
+  min-width: 0;
+  flex: 1;
+}
+.image-frame {
+  position: relative;
+  isolation: isolate;
+}
+.file-slot:not(.expanded) .image-frame {
+  margin: 8px;
+  margin-inline-end: 2px;
+  flex: none;
+}
+.file-thumb {
+  width: 80px;
+  height: 58px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: var(--panel);
+}
+.file-type {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 58px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--accent);
+  flex: none;
+}
+.file-type.pdf {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--card));
+}
+.file-name {
+  min-width: 0;
+  text-align: start;
+  font-weight: 600;
+  font-size: 15px;
+}
+.file-name > bdi,
+.file-view-head bdi {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.file-name small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+.file-slot.expanded .file-type {
+  display: none;
+}
+.file-photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: var(--paper);
+}
+.file-slot.expanded .image-card {
+  min-width: min(100%, 112px);
+}
+.file-slot.expanded .file-photo img {
+  width: 100%;
+  height: auto;
+}
+.image-corner {
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+  opacity: 0;
+}
+.image-corner::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  border-radius: 3px;
+  box-shadow: 0 1px 4px #0007;
+}
+.image-corner[data-corner^='n'] {
+  top: 0;
+}
+.image-corner[data-corner^='s'] {
+  bottom: 0;
+}
+.image-corner[data-corner$='w'] {
+  left: 0;
+}
+.image-corner[data-corner$='e'] {
+  right: 0;
+}
+.image-corner:is([data-corner='ne'], [data-corner='sw']) {
+  cursor: nesw-resize;
+}
+.image-frame:is(:hover, :focus-within, .is-dragging) .image-corner {
+  opacity: 1;
+}
+.image-size {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0004;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 13px;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .image-corner {
+    opacity: 1;
+    width: 26px;
+    height: 26px;
+  }
+}
+.file-pdf {
+  width: 100%;
+  height: clamp(300px, 55dvh, 640px);
+  border: 0;
+}
+body:has(.order-preview) .file-pdf {
+  pointer-events: none;
+}
+.file-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 7px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  width: min(280px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  font-size: 14px;
+}
+.file-options > bdi {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  padding: 6px 9px;
+}
+.file-options :is(button, a) {
+  justify-content: start;
+  min-height: 36px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  width: 100%;
+  gap: 9px;
+}
+.file-options :is(button:not(:disabled), a):hover {
+  background: var(--hover);
+}
+.file-switch,
+.file-step {
+  display: flex;
+  gap: 4px;
+}
+.file-switch {
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 3px;
+  margin-bottom: 5px;
+}
+.file-switch button,
+.file-step button {
+  justify-content: center;
+  flex: 1;
+  white-space: nowrap;
+  padding-inline: 5px;
+}
+.file-switch button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.file-width {
+  padding: 8px;
+}
+.file-width input {
+  flex: 1;
+  min-width: 0;
+  cursor: ew-resize;
+}
+.file-width bdi {
+  width: 38px;
+}
+.file-view {
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
+  width: fit-content;
+  max-width: 94vw;
+  max-height: 94dvh;
+  border: 1px solid var(--line);
+}
+.file-view::backdrop {
+  background: #080604a8;
+}
+.file-view-head {
+  padding: 9px 12px;
+  font-weight: 600;
+  min-width: min(320px, 90vw);
+}
+.file-view-head a {
+  margin-inline-start: auto;
+  justify-content: center;
+}
+.file-view img {
+  object-fit: contain;
+  max-height: calc(94dvh - 68px);
+  max-width: 100%;
+  margin: auto;
+}
+.file-view iframe {
+  width: min(1100px, 93vw);
+  height: calc(94dvh - 68px);
+  border: 0;
+}
+.file-drop {
+  position: fixed;
+  z-index: 100;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 12px 16px;
+  background: var(--soft);
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 599px), (pointer: coarse) {
+  .file-slot {
+    flex-grow: 1;
+  }
+  .file-options :is(button, a),
+  .attach:not(.icon),
+  .file-width,
+  .empty-note {
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .heading:has(.attach) .new svg {
+    display: none;
+  }
+  .heading:has(.attach) {
+    gap: 3px;
+  }
+}

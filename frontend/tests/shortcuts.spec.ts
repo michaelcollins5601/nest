@@ -73,13 +73,16 @@ test('Edit notes in place across views, cancel, undo and search by content', asy
   await search.press('Enter')
   await expect(page.locator('h1')).toHaveText('Workshop')
   await page.goBack()
-  await expect(page.locator('.page-note')).toHaveCount(0)
+  await expect(page.locator('.page-note.empty-note')).toHaveText(
+    'Start writing…',
+  )
   await page.goForward()
-  await expect(page.locator('.page-note')).toHaveCount(1)
+  await expect(page.locator('.page-note')).toHaveText('From gallery')
   await note.click()
   await editor.fill('')
   await editor.press('Enter')
   await expect(note).toHaveCount(0)
+  await expect(page.locator('.page-note.empty-note')).toBeVisible()
 })
 
 test('Pins follow originals and drafts follow their own branch and board lane', async ({

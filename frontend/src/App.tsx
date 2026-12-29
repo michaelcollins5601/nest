@@ -1,9 +1,9 @@
 import { useLocalOrder, useReorder } from './features/reorder'
 import { Pinned, PinButton, usePins } from './features/Pins'
-import InlineNote from './features/InlineNote'
+import PageFiles, { AttachButton } from './features/PageFiles'
 import ItemMenu from './features/ItemMenu'
 import SearchPanel from './features/Search'
-import FieldArchive from './features/FieldArchive'
+import Trash from './features/Trash'
 import {
   useState,
   useLayoutEffect,
@@ -69,68 +69,6 @@ const locationID = () =>
     ? 'smart:' + location.pathname.slice(7)
     : (location.pathname.match(/^\/items\/([a-f0-9-]+)$/)?.[1] ?? null)
 const compact = () => matchMedia('(max-width:899px)').matches
-
-function Trash({
-  items,
-  fields,
-  close,
-}: {
-  items: Item[]
-  fields: Field[]
-  close: () => void
-}) {
-  const { t, paths, write } = useNest()
-  const [showFields, setShowFields] = useState(false)
-  return (
-    <>
-      <h2 id="modal-heading">{t('סל מחזור', 'Trash')}</h2>
-      {(fields.length > 0 || showFields) && (
-        <div className="seg trash-switch">
-          <button
-            aria-pressed={!showFields}
-            onClick={() => setShowFields(false)}
-          >
-            {t('פריטים', 'Items')}{' '}
-            <span aria-hidden="true">({items.length})</span>
-          </button>
-          <button aria-pressed={showFields} onClick={() => setShowFields(true)}>
-            {t('שדות', 'Fields')}{' '}
-            <span aria-hidden="true">({fields.length})</span>
-          </button>
-        </div>
-      )}
-      {showFields ? (
-        <FieldArchive fields={fields} />
-      ) : !items.length ? (
-        <p>
-          {fields.length
-            ? t('אין פריטים בסל המחזור', 'No items in Trash')
-            : t('סל המחזור ריק', 'Trash is empty')}
-        </p>
-      ) : (
-        items.map((x) => (
-          <div className="trashrow" key={x.id}>
-            <bdi>{x.name}</bdi>
-            {x.parent_id && !paths.has(x.parent_id) ? (
-              <small>
-                {t('יש לשחזר קודם את פריט האב', 'Restore parent first')}
-              </small>
-            ) : (
-              <button
-                className="btn"
-                onClick={async () => {
-                  if (await write('/items/' + x.id + '/restore', {})) close()
-                }}
-              >
-                {t('שחזור', 'Restore')}
-              </button>
-            )}
-          </div>
-        ))
-      )}
-    </>
-  )
-}
 
 function useCollectionView(initial: View | undefined) {
   const [selected, setSelected] = useState<View | null>(() => {
@@ -700,6 +638,9 @@ export default function App() {
                   )}
                 </h1>
                 {current && <PinButton id={current.id} name={current.name} />}
+                {current && !current.attachments?.length && (
+                  <AttachButton compact />
+                )}
                 <button
                   className="btn primary new"
                   data-testid="new"
@@ -709,12 +650,8 @@ export default function App() {
                   {t('פריט חדש', 'New item')}
                 </button>
               </div>
-              {current?.note && (
-                <InlineNote
-                  key={'note-' + current.id}
-                  item={current}
-                  className="page-note"
-                />
+              {current && (
+                <PageFiles key={'files-' + current.id} item={current} />
               )}
               <Collection
                 key={ownerKey}
@@ -761,7 +698,12 @@ export default function App() {
           ) : popup === 'search' ? (
             <SearchPanel />
           ) : popup === 'trash' ? (
-            <Trash items={trash} fields={archived} close={close} />
+            <Trash
+              index={index}
+              items={trash}
+              fields={archived}
+              close={close}
+            />
           ) : 'field' in popup ? (
             <FieldEditor field={popup.field} close={close} />
           ) : (

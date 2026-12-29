@@ -1,24 +1,47 @@
 import { useRef, useState } from 'react'
-import { useNest, type Item } from '../shared'
+import { useNest, type Item, type Attachment } from '../shared'
 
 export default function InlineNote({
   item,
+  after,
+  placeholder,
+  startEditing = false,
+  onFinish,
   className = 'note-line',
 }: {
   item: Item
+  after?: Attachment
+  placeholder?: string
+  startEditing?: boolean
+  onFinish?: () => void
   className?: string
 }) {
   const { t, write } = useNest()
-  const [draft, setDraft] = useState<string>()
+  const text = after ? after.text : item.note
+  const [draft, setDraft] = useState<string | undefined>(
+    startEditing ? text : undefined,
+  )
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const returning = useRef(false)
-  const label = t('עריכת הערה', 'Edit note') + ' · ' + item.name
+  const label = after
+    ? t('טקסט מתחת לקובץ', 'Text below file') + ' · ' + after.name
+    : t('עריכת הערה', 'Edit note') + ' · ' + item.name
+  function finish() {
+    setDraft(undefined)
+    onFinish?.()
+  }
   async function save() {
     if (saving || draft === undefined) return
-    if (draft !== item.note) {
+    if (draft !== text) {
       setSaving(true)
-      const saved = await write('/items/' + item.id, { note: draft }, 'PATCH')
+      const saved = after
+        ? await write(
+            '/items/' + item.id + '/attachments/' + after.id,
+            { text: draft },
+            'PATCH',
+          )
+        : await write('/items/' + item.id, { note: draft }, 'PATCH')
       setSaving(false)
       if (!saved) {
         setFailed(true)
@@ -26,7 +49,7 @@ export default function InlineNote({
         return
       }
     }
-    setDraft(undefined)
+    finish()
   }
   if (draft !== undefined)
     return (
@@ -52,19 +75,19 @@ export default function InlineNote({
             e.preventDefault()
             e.stopPropagation()
             returning.current = true
-            if (e.key === 'Escape') setDraft(undefined)
+            if (e.key === 'Escape') finish()
             else void save()
           }
         }}
       />
     )
-  if (!item.note) return null
+  if (!text && !placeholder) return null
   return (
     <button
       type="button"
-      className={'inline-note ' + className}
-      aria-label={label}
-      aria-description={item.note}
+      className={(text ? 'inline-note ' : 'empty-note ') + className}
+      aria-label={text ? label : placeholder}
+      aria-description={text}
       title={label}
       ref={(el) => {
         if (el && returning.current) {
@@ -75,10 +98,10 @@ export default function InlineNote({
       }}
       onClick={() => {
         setFailed(false)
-        setDraft(item.note)
+        setDraft(text)
       }}
     >
-      <bdi>{item.note}</bdi>
+      <bdi>{text || placeholder}</bdi>
     </button>
   )
 }

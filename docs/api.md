@@ -22,6 +22,15 @@ Items now include note and icon strings. PATCH /items/{id} accepts name, icon (u
 
 GET /search?q= returns one result per visible matching item with id, icon and a path array. Names rank first, followed by notes and active text fields belonging to the current parent. Content hits include preview with field (label or null for notes), before, match and after strings. GET /export returns a Nest version 1 JSON document. POST /import takes {confirm:true,data:document} with If-Match and returns the updated snapshot. Replacement resets history.
 
+## Item attachments
+
+The optional item property `attachments` holds an ordered list of files. Each entry has `id`, `name`, `mime`, `size` in bytes, `display`, `width`, `align` and `text`. The item note precedes the first attachment. Each file position has plain text after it. Searches include this text and filenames. Only JSON exports include the Base64 file data. Older exports without attachments remain valid.
+
+- POST `/items/{id}/attachments` accepts `{"files":[{"name":"example.txt","data":"SGk="}]}` with up to 25 MiB of decoded data in one atomic request.
+- GET `/items/{id}/attachments/{file_id}` serves PNG, JPEG, WebP, GIF and PDF inline. Other types and requests with `?download=true` download the file.
+- PATCH the same path with `text`, `display` (card or preview), `width` (20–100 percent), `align` (start, center, end), or a zero-based `position`. A position change keeps text in reading order and must be separate from a text edit. Send `shift` alone (above or below) to move across adjacent text.
+- DELETE the same path with an empty JSON object to remove a file and join adjacent text. All writes require the current If-Match revision and support undo and redo.
+
 ## Milestone 5
 
 PUT /views/{owner} also accepts gallery. Fields now support multi (array of option IDs), relation (array of target item IDs) and url (absolute HTTP or HTTPS). PATCH /fields/{id} accepts kind and role. A role is null, due for dates, or completion for a checkbox or status. Items with an explicit completion field and visible children expose computed progress with done and total counts. Conversion checks the whole column including retained and trashed values.

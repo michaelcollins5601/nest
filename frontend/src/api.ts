@@ -8,7 +8,9 @@ async function request<T = Snapshot>(
   const response = await fetch('/api' + path, {
     cache: 'no-store',
     ...init,
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(
+      path === '/import' || path.endsWith('/attachments') ? 120000 : 12000,
+    ),
   })
   const result = await response.json()
   if (!response.ok)

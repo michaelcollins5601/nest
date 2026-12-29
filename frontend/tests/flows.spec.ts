@@ -60,7 +60,9 @@ test('Capture, IME, navigation, reorder and trash', async ({ page }) => {
     .click({ button: 'right' })
   await page.getByRole('button', { name: 'Move to trash' }).click()
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
-  await page.getByRole('button', { name: 'Restore', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Restore Algorithms', exact: true })
+    .click()
   await expect(page.locator('main')).toContainText('Algorithms')
 })
 test('Numeric field, board, reload and drag', async ({ page }) => {
@@ -101,22 +103,46 @@ test('Numeric field, board, reload and drag', async ({ page }) => {
   await view(page, 'table')
   await expect(value).toHaveValue('0')
 })
+test('A retired palette falls back to Ember until a new one is chosen', async ({
+  page,
+}) => {
+  await page.evaluate(() => localStorage.setItem('nest-palette', 'Dusk'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.locator('.swatches [aria-pressed=true]')).toHaveText(
+    'Ember',
+  )
+  await page.getByRole('button', { name: 'Onyx', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'Onyx')
+})
 test('All palettes, RTL, compact layout and narrow viewport', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const dialog = page.locator('.modal')
-  for (const name of [
-    'Iris',
-    'Graphite',
-    'Ocean',
-    'Citrus',
-    'Ember',
-    'Lagoon',
-  ]) {
-    await dialog.getByText(name, { exact: true }).click()
-    for (const mode of ['Light', 'Dark']) {
-      await dialog.getByText(mode, { exact: true }).click()
+  const original = ['Iris', 'Graphite', 'Ocean', 'Citrus', 'Ember', 'Lagoon']
+  const neutrals = [
+    'Onyx',
+    'Charcoal',
+    'Espresso',
+    'Walnut',
+    'Slate',
+    'Midnight',
+  ]
+  for (const mode of ['Light', 'Dark']) {
+    await dialog.getByText(mode, { exact: true }).click()
+    const backgrounds = new Set<string>()
+    for (const name of [...original, ...neutrals]) {
+      const swatch = dialog.getByRole('button', { name, exact: true })
+      await expect(swatch).toBeVisible()
+      await swatch.click()
+      await expect(swatch).toHaveAttribute('aria-pressed', 'true')
+      const paper = await page
+        .locator('html')
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+      if (neutrals.includes(name)) expect(backgrounds.has(paper)).toBe(false)
+      backgrounds.add(paper)
       const style = await page
         .locator('aside')
         .evaluate((el) => getComputedStyle(el).backgroundColor)
@@ -134,7 +160,7 @@ test('All palettes, RTL, compact layout and narrow viewport', async ({
       .toBe(width)
   }
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'Lagoon')
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'Midnight')
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact')
 })
 test('Lane creation, lost response, clear status and rejected drop', async ({
