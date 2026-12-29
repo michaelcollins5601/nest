@@ -13,7 +13,7 @@ type Match = {
   }
 }
 export default function SearchPanel() {
-  const { t, open } = useNest()
+  const { t, open, state } = useNest()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Match[]>()
   const [error, setError] = useState(false)
@@ -41,7 +41,7 @@ export default function SearchPanel() {
       clearTimeout(timer)
       ctl.abort()
     }
-  }, [query])
+  }, [query, state.revision])
   return (
     <>
       <h2 id="modal-heading">{t('חיפוש', 'Search')}</h2>

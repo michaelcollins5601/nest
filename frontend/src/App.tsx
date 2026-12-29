@@ -115,7 +115,7 @@ function Modal({
   )
 }
 export default function App() {
-  const { state, error, setError, write, busy, refresh } = useServer()
+  const { state, error, setError, write, busy, refresh, external } = useServer()
   const pinState = usePins()
   const prefs = useSettings(),
     he = prefs.lang === 'he',
@@ -218,6 +218,19 @@ export default function App() {
       media.removeEventListener('change', resize)
     }
   }, [])
+  function changeHistory(redo: boolean) {
+    if (
+      external &&
+      !window.confirm(
+        t(
+          'המרחב התעדכן בצ׳אט או בחלון אחר. להמשיך בשינוי ההיסטוריה המשותפת?',
+          'Chat or another window updated this workspace. Continue with shared undo or redo?',
+        ),
+      )
+    )
+      return
+    void write(redo ? '/redo' : '/undo', {})
+  }
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
       if (
@@ -239,12 +252,11 @@ export default function App() {
       if (k !== 'z' && k !== 'y') return
       event.preventDefault()
       const redo = k === 'y' || event.shiftKey
-      if (redo ? state.can_redo : state.can_undo)
-        void write(redo ? '/redo' : '/undo', {})
+      if (redo ? state.can_redo : state.can_undo) changeHistory(redo)
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)
-  }, [popup, busy, state, write])
+  }, [popup, busy, state, write, external, he])
   function open(id: ID) {
     close()
     if (compact()) setRail(null)
@@ -570,7 +582,7 @@ export default function App() {
                 title={t('ביטול פעולה', 'Undo')}
                 aria-label={t('ביטול פעולה', 'Undo')}
                 disabled={!state.can_undo || busy}
-                onClick={() => write('/undo', {})}
+                onClick={() => changeHistory(false)}
               >
                 <Undo2 size={18} />
               </button>
@@ -579,7 +591,7 @@ export default function App() {
                 title={t('ביצוע חוזר', 'Redo')}
                 aria-label={t('ביצוע חוזר', 'Redo')}
                 disabled={!state.can_redo || busy}
-                onClick={() => write('/redo', {})}
+                onClick={() => changeHistory(true)}
               >
                 <Redo2 size={18} />
               </button>

@@ -73,7 +73,7 @@ def create_app(db_path: Path) -> FastAPI:
     @app.get("/api/search")
     def search(q: str = ""):
         with db.transaction(db_path) as conn:
-            return {"results": items.search(conn, q)}
+            return {"results": items.search(conn, q), "revision": db.revision(conn)}
 
     @app.get("/api/export")
     def download():
@@ -95,6 +95,11 @@ def create_app(db_path: Path) -> FastAPI:
                 source.backup(copy)
         return mutate(request, restore, False)
 
+    @app.get("/api/revision")
+    def revision():
+        with db.transaction(db_path) as conn:
+            return {"revision": db.revision(conn)}
+
     @app.get("/api/state")
     def state():
         backup.daily(db_path)
@@ -113,8 +118,14 @@ def create_app(db_path: Path) -> FastAPI:
     def details(uid: str):
         with db.transaction(db_path) as conn:
             trail = items.path(conn, uid)
-            item = next(i for i in db.snapshot(conn)["items"] if i["id"] == uid)
-            return dict(item=item, breadcrumbs=trail[:-1], revision=db.revision(conn))
+            data = db.snapshot(conn)
+            item = next(i for i in data["items"] if i["id"] == uid)
+            children = [{"id": i["id"], "name": i["name"]} for i in data["items"]
+                        if i["parent_id"] == uid and not i["trashed_at"]]
+            editable = [f for f in data["fields"]
+                        if f["owner_id"] == item["parent_id"] and not f["archived"]]
+            return dict(item=item, breadcrumbs=trail[:-1], children=children,
+                        fields=editable, revision=data["revision"])
 
     @app.post("/api/items")
     def add(request: Request, body: items.NewItem):

@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type { Snapshot, Context } from './shared'
 
-async function request(path: string, init?: RequestInit): Promise<Snapshot> {
+async function request<T = Snapshot>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch('/api' + path, {
     cache: 'no-store',
     ...init,
@@ -22,6 +25,7 @@ export function useServer() {
   const [state, setState] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [externalRevision, setExternalRevision] = useState<number>()
   const current = useRef<Snapshot | undefined>(undefined)
   const queue = useRef(Promise.resolve())
   const pending = useRef(0)
@@ -35,6 +39,8 @@ export function useServer() {
   const refresh = useCallback(async () => {
     try {
       const s = await request('/state')
+      if (current.current && s.revision > current.current.revision)
+        setExternalRevision(s.revision)
       apply(s)
       return s
     } catch {
@@ -45,6 +51,51 @@ export function useServer() {
   useEffect(() => {
     void refresh()
   }, [refresh])
+  useEffect(() => {
+    let disposed = false
+    let checking = false
+    // Never advance If-Match under an open editor. A composer drafts a new
+    // item, so it can stay mounted while the surrounding list is refreshed.
+    const blocked = () =>
+      disposed ||
+      document.hidden ||
+      pending.current > 0 ||
+      !!document.querySelector(
+        'dialog[open]:not(:has(.matches)), .rename, .note-editor, .cell-input:focus, .cell-error, .is-dragging, :popover-open',
+      )
+    async function sync() {
+      const base = current.current
+      if (checking || !base || blocked()) return
+      checking = true
+      try {
+        const { revision } = await request<{ revision: number }>('/revision')
+        if (revision <= base.revision || current.current !== base || blocked())
+          return
+        const next = await request('/state')
+        if (
+          current.current === base &&
+          !blocked() &&
+          next.revision > base.revision
+        ) {
+          setExternalRevision(next.revision)
+          apply(next)
+        }
+      } catch {
+        // The next focus or visible tick retries reads. Writes surface their own errors.
+      } finally {
+        checking = false
+      }
+    }
+    const timer = window.setInterval(sync, 2500)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [apply])
   const write = useCallback<Context['write']>(
     (path, body, method = 'POST') => {
       const start = epoch.current
@@ -92,5 +143,13 @@ export function useServer() {
     },
     [refresh, apply],
   )
-  return { state, error, setError, busy, write, refresh }
+  return {
+    state,
+    error,
+    setError,
+    busy,
+    write,
+    refresh,
+    external: !!state && externalRevision === state.revision,
+  }
 }

@@ -27,3 +27,19 @@ POST /query is read-only and accepts a JSON rule without If-Match. It returns re
 POST /smart and PUT /smart/{id} take name and rule. DELETE /smart/{id} removes a view. Use If-Match for these operations. Snapshots and exported files include smart_views with id, name and rule. Older files default to an empty list.
 
 POST /fields/empty-archive requires If-Match and `{"confirm":true}`. It removes all archived fields in the workspace, their options, cell values and relations, and their mappings in saved filters. Items, active fields and saved views remain. The entire operation is undoable in one step.
+
+## Milestone 6 chat and refresh
+
+GET /revision returns just the current workspace revision. GET /search returns revision and results from one transaction. GET /items/{id} includes the item, breadcrumbs, visible direct children (id and name), current editable fields with their options and the revision. A trashed branch is unavailable.
+
+The optional stdio adapter exposes exactly five tools through the existing API.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| search_items | query, including an empty string to list active items | revision, ambiguous, results with IDs and paths |
+| get_item | item_id | item with current visible values, ancestor names and IDs, children, fields and revision |
+| create_item | name, revision, optional parent_id and before_id | id and new revision |
+| move_item | item_id, parent_id (null for root), revision, optional before_id | id and new revision |
+| set_value | item_id, field_id, value, revision | id and new revision |
+
+Use the exact IDs returned by reads. If several paths match, disambiguate before writing. Use the revision that informed the change. The adapter sends it as If-Match and surfaces HTTP 409 without retrying. Null clears a value. Use option IDs for select and status, arrays of IDs for multi-select and relations, ISO local dates, and native JSON types for booleans, numbers and text.

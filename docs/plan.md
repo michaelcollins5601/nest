@@ -2,11 +2,11 @@
 
 **Goal** — Type a name immediately. Decide later whether that item needs children, a deadline, a board, or nothing else.
 
-**Architecture** — One local FastAPI process serves the built React app and a same-origin JSON API. Python owns all writes to one SQLite file. The future MCP adapter calls the same API.
+**Architecture** — One local FastAPI process serves the built React app and a same-origin JSON API. Python owns all writes to one SQLite file. The optional MCP adapter calls the same API.
 
 **Tech stack** — Python, FastAPI, Uvicorn, standard-library sqlite3, React, TypeScript, Vite, Tailwind CSS. Introduce dnd-kit when the board arrives.
 
-**Spec** — [Product and design brief](#product-and-design-brief) in this document. Milestones 1–4 are integrated on main. The original design notes and checklist below are planning references. See the [README](../README.md) for shipped behavior and setup.
+**Spec** — [Product and design brief](#product-and-design-brief) in this document. Milestones 1–6 are integrated on main. The original design notes and checklist below are planning references. See the [README](../README.md) for shipped behavior and setup.
 
 ## Global constraints
 
@@ -157,13 +157,13 @@ For **each task**, write the named tests first, run them against the previous mi
 
 ### T9 · Chat access
 
-- [ ] Add tests/test_mcp.py against a temporary running service. Assert search, ambiguity handling, creation, moving a subtree, stale writes and an unavailable server. Check that no fallback database appears.
-- [ ] Add mcp_server.py and optional requirements-mcp.txt. Expose search_items, get_item, create_item, move_item and set_value by ID via the local API. On ambiguous names return candidate paths. Refresh the browser revision on focus and while visible. Keep backup replacement outside MCP.
-- [ ] With a disposable workspace, create an assignment through MCP and change it in the browser. Check both clients see one ID. Document opt-in setup and commit “Connect chat to the local workspace”.
+- [x] Add tests/test_mcp.py against a temporary running service. Assert search, ambiguity handling, creation, moving a subtree, stale writes and an unavailable server. Check that no fallback database appears.
+- [x] Add mcp_server.py and optional requirements-mcp.txt. Expose search_items, get_item, create_item, move_item and set_value by ID via the local API. On ambiguous names return candidate paths. Refresh the browser revision on focus and while visible. Keep backup replacement outside MCP.
+- [x] With a disposable workspace, create an assignment through MCP and change it in the browser. Check both clients see one ID. Document opt-in setup and commit “Connect chat to the local workspace”.
 
 ## Verification commands
 
-Run from the future project root after dependency installation. The browser harness must start its own server with a temporary database and a separate port.
+Run from the project root after dependency installation. The browser harness must start its own server with a temporary database and a separate port.
 
 ```sh
 python -m unittest discover -s tests -v
@@ -171,4 +171,4 @@ npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
 
-Pass when the Python suite is green, the typed production build succeeds, the browser suite passes and a clean offline restart restores the last saved state. Keep a separate manual check for visual quality and backup recovery. These checks describe future implementation work.
+Pass when the Python suite is green, the typed production build succeeds, the browser suite passes and a clean offline restart restores the last saved state. Keep a separate manual check for visual quality and backup recovery.

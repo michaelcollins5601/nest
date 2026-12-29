@@ -29,7 +29,7 @@ Seven tasks, four views. Click the festival board to see which team owns each ta
 
 </details>
 
-**Use main for the complete application.** Milestones 1–5 are integrated. The frontend and backend branches preserve the original milestones 1–3 split. See the [roadmap](docs/plan.md) and [local API](docs/api.md).
+**Use main for the complete application.** Milestones 1–6 are integrated. The frontend and backend branches preserve the original milestones 1–3 split. See the [roadmap](docs/plan.md) and [local API](docs/api.md).
 
 ## Run locally
 
@@ -59,7 +59,7 @@ Open [Nest](http://127.0.0.1:8786/). Stop the server with Ctrl+C. To start it ag
 - Smart views in the sidebar combine items across branches. Open Filters to choose a scope, map dates or options, set the start of the week and save a named view. Today and This week use designated due dates by default. When none exist, Nest suggests fields with common deadline labels. Waiting and Urgent suggest matching options such as Waiting and High. Check the suggested mappings before saving. Results open and edit the original items. Change a status directly or use the circle to complete an item when the completion target is clear. The calendar arrow sets the displayed date field to tomorrow. If two mapped fields match the same date, choose which one to change. To plan work independently of deadlines, map a separate work date in a saved view.
 - Board groups by a status field. A first board creates the field if needed and leaves existing items unassigned. Use a lane's plus to add directly there. Drag or open the card menu to change status or order. Edit lanes beside the grouping label.
 - Cmd/Ctrl+K searches names, notes and active text fields. Name matches appear first. Content matches show a highlighted preview. Use arrow keys and Enter to open a result. Press / on an empty add line for view and field commands. Settings at the bottom of the sidebar controls Hebrew or English, light/dark/system, six palettes and row density. Preferences are per browser origin. Custom field labels remain as entered.
-- A stale tab receives a conflict and reloads the workspace when it tries to write. Review the new state before retrying.
+- A visible tab checks the workspace revision every 2.5 seconds and when you return to it. It defers updates during edits. If another client wins a race, review the conflict before retrying. Undo and redo affect the shared workspace, so Nest asks before applying them to an update it just received from elsewhere.
 
 ## Data and boundaries
 
@@ -77,7 +77,21 @@ The two header arrows work across views and restarts. Use Cmd/Ctrl+Z and Cmd/Ctr
 - To inspect a SQLite backup, stop the server, copy the backup into a new folder as `review.db`, then run `NEST_DB_PATH=/absolute/path/to/review.db .venv/bin/python main.py`. Check the data and export JSON. Stop the review server, start normally and import the verified JSON. Keep the original database and backup until satisfied.
 - Use a recent Chrome for fully themed dropdown menus. Browsers without customizable select support use their native menus. The calendar supports direct day selection, arrow keys, month navigation, Today and Clear.
 
-Local MCP access is planned for milestone 6.
+## Optional chat access (MCP)
+
+Keep Nest running as usual. To connect Codex, run these commands from the Nest project directory. This is a one-time registration for the current Codex user.
+
+```sh
+.venv/bin/python -m pip install -r requirements-mcp.txt
+codex mcp add nest -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
+codex mcp get nest
+```
+
+Open a new Codex session with the server enabled. For other MCP clients, use the absolute Python and script paths above as a stdio command and argument. If Nest uses a different port, give the adapter the same NEST_PORT environment variable, for example `codex mcp add nest --env NEST_PORT=8800 -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"`. To disconnect, run `codex mcp remove nest`.
+
+Try “Find Algorithms in Nest and show the full paths” or “In Nest, add Review chapter 2 under University / Algorithms”. The assistant can search, read a single item, create a named item, move a branch or set an existing field. It should ask which path you mean when names overlap. Only the Nest app can manage backups, import data and change the field schema.
+
+The adapter only calls the running loopback API. It cannot start Nest or create a fallback database. If disconnected during a write, verify the item before retrying. Tool results, including requested notes and matching text, are available to the chat client and may be sent to its model provider. Enable the connection only for a client you trust.
 
 ## Development
 
