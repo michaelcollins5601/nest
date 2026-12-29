@@ -1,3 +1,4 @@
+import { groupBy } from './collection-tools'
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import type { Snapshot } from '../src/shared'
@@ -19,7 +20,16 @@ async function workspace(page: Page, lang = 'he') {
     await change('/items', { name, parent_id: owner })
   await change('/fields', { owner_id: owner, kind: 'number', label: 'Credits' })
   await change('/fields', { owner_id: owner, kind: 'text', label: 'Term' })
-  await change('/views/' + owner, { kind: 'board' }, 'PUT')
+  await change('/fields', {
+    owner_id: owner,
+    kind: 'status',
+    label: 'Status',
+    options: [
+      { label: 'To do' },
+      { label: 'In progress' },
+      { label: 'Done', is_done: true },
+    ],
+  })
   const [credits, term, status] = state.fields.filter(
     (f) => f.owner_id === owner,
   )
@@ -113,6 +123,7 @@ test('Move board lanes including Unassigned without changing card status', async
 }) => {
   await workspace(page, 'en')
   await page.locator('main [data-view=board]').click()
+  await groupBy(page, 'Status')
   const heads = page.locator('.board-heading')
   const labels = heads.locator('bdi')
   await heads.last().dragTo(heads.first())
@@ -141,6 +152,7 @@ test('Editing still works after reordering fields from the gallery and item edit
 }) => {
   await workspace(page, 'en')
   await page.locator('main [data-view=gallery]').click()
+  await page.getByRole('button', { name: 'Show toolbar' }).click()
   await page.getByRole('button', { name: 'Visible fields' }).click()
   const labels = page.locator('#gallery-fields label')
   await labels.last().dragTo(labels.first())
@@ -273,17 +285,18 @@ test('Narrow board headers can move down as well as up', async ({ page }) => {
   await workspace(page)
   await page.setViewportSize({ width: 390, height: 980 })
   await page.locator('main [data-view=board]').click()
+  await groupBy(page, 'Status', true)
   const lanes = page.locator('.board-heading')
   await lanes.first().dragTo(lanes.nth(1))
   await expect(lanes.locator('bdi')).toHaveText([
     'To do',
-    'ללא סטטוס',
+    'ללא ערך',
     'In progress',
     'Done',
   ])
   await lanes.nth(1).dragTo(lanes.first())
   await expect(lanes.locator('bdi')).toHaveText([
-    'ללא סטטוס',
+    'ללא ערך',
     'To do',
     'In progress',
     'Done',

@@ -84,13 +84,15 @@ class Relations(Workspace):
 
     def test_change_kind(self):
         item = self.add()
+        self.write('/fields', owner_id=None, kind='status', label='Status',
+                   options=[dict(label='To do'), dict(label='In progress'), dict(label='Done', is_done=True)])
         self.write('/views/root', method='PUT', kind='board')
         field = self.state['fields'][0]
         fid = field['id']
         option = field['options'][1]
         self.value(item, fid, option['id'])
         self.write(f'/fields/{fid}', method='PATCH', kind='select')
-        self.assertEqual(self.state['views']['root'], 'table')
+        self.assertEqual(self.state['views']['root'], 'board')
         self.assertEqual(self.item(item)['values'][fid], option['id'])
         self.write('/undo')
         self.assertEqual(self.state['views']['root'], 'board')

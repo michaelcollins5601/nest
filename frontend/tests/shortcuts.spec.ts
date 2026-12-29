@@ -1,3 +1,4 @@
+import { statusBoard } from './collection-tools'
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
@@ -92,6 +93,7 @@ test('Pins follow originals and drafts follow their own branch and board lane', 
   await expect(line).toHaveValue('')
   await page.locator('.heading .pin-toggle').click()
   await page.locator('[data-view=board]').click()
+  await statusBoard(page)
   await page.getByLabel('Add to Done').click()
   await line.fill('Child draft')
   await page.goBack()
@@ -102,8 +104,12 @@ test('Pins follow originals and drafts follow their own branch and board lane', 
   await expect(page.locator('.compose .tag')).toHaveText('Done')
   await line.press('Escape')
   await page.goBack()
+  await expect(page.locator('[data-view=board]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await line.press('Enter')
-  await expect(page.locator('main .tree-row').last()).toContainText(
+  await expect(page.locator('main .board-card').last()).toContainText(
     'Parent draft',
   )
   await pins.getByText('Workshop').click()

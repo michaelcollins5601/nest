@@ -13,6 +13,7 @@ import './reorder.css'
 type Layout = 'vertical' | 'horizontal' | 'grid' | 'tree'
 type Side = 'before' | 'after' | 'inside'
 type Point = { clientX: number; clientY: number }
+type GroupDrop = (id: string, group: string) => void
 type Drop = (source: string, target: string, side: Side) => void
 
 function rearrange(ids: string[], source: string, target: string, side: Side) {
@@ -30,11 +31,18 @@ function track(
   start: Point,
   touch: boolean,
   drop: Drop,
+  moveGroup?: GroupDrop,
 ) {
   const controller = new AbortController()
   const { signal } = controller
   const capture = { signal, capture: true }
   const root = source.closest('dialog') ?? document.body
+  const sourceSection =
+    moveGroup &&
+    source.matches('[data-item]') &&
+    (!source.dataset.depth || source.dataset.depth === '0')
+      ? source.closest('[data-collection-group]')
+      : null
   const table = source.closest<HTMLElement>('.table-scroll')
   const rtl = getComputedStyle(source).direction === 'rtl'
   const group = '[data-order-group="' + source.dataset.orderGroup + '"]'
@@ -59,6 +67,14 @@ function track(
     const { clientX: x, clientY: y } = point
     clearTarget()
     const hit = document.elementFromPoint(x, y)
+    if (sourceSection) {
+      const section = hit?.closest<HTMLElement>('[data-collection-group]')
+      if (section && section !== sourceSection) {
+        target = section
+        section.dataset.dropEdge = 'group'
+        return
+      }
+    }
     let cell = hit?.closest<HTMLElement>(group)
     // A column may also be dropped over its cells, below the header.
     if (
@@ -206,10 +222,12 @@ function track(
     if (!ghost.isConnected) return cancel()
     e.preventDefault()
     move(p)
+    const destination = target?.dataset.collectionGroup
     const id = target?.dataset.orderId
     cancel()
     suppressClick()
-    if (id) drop(source.dataset.orderId!, id, side)
+    if (destination) moveGroup?.(source.dataset.orderId!, destination)
+    else if (id) drop(source.dataset.orderId!, id, side)
   }
   const distance = (p: Point) =>
     Math.hypot(p.clientX - start.clientX, p.clientY - start.clientY)
@@ -292,6 +310,7 @@ export function useReorder(
   ids: string[],
   save: (ids: string[], moved: string) => void,
   handle?: string,
+  moveGroup?: GroupDrop,
 ) {
   return useDrag(
     layout,
@@ -301,14 +320,21 @@ export function useReorder(
     },
     handle,
     ids,
+    moveGroup,
   )
 }
 
-export function useTreeDrag(drop: Drop) {
-  return useDrag('tree', drop)
+export function useTreeDrag(drop: Drop, moveGroup?: GroupDrop) {
+  return useDrag('tree', drop, undefined, undefined, moveGroup)
 }
 
-function useDrag(layout: Layout, drop: Drop, handle?: string, ids?: string[]) {
+function useDrag(
+  layout: Layout,
+  drop: Drop,
+  handle?: string,
+  ids?: string[],
+  moveGroup?: GroupDrop,
+) {
   const group = useId()
   const stop = useRef<() => void>(undefined)
   useEffect(() => () => stop.current?.(), [])
@@ -322,7 +348,7 @@ function useDrag(layout: Layout, drop: Drop, handle?: string, ids?: string[]) {
     )
   }
   return (id: string, label: string) => {
-    if (ids && ids.length < 2) return {}
+    if (!moveGroup && ids && ids.length < 2) return {}
     function begin(e: MouseEvent<HTMLElement> | TouchEvent<HTMLElement>) {
       const touch = 'touches' in e
       if (touch ? e.touches.length !== 1 : e.button !== 0) return
@@ -341,6 +367,7 @@ function useDrag(layout: Layout, drop: Drop, handle?: string, ids?: string[]) {
         touch ? e.touches[0] : e,
         touch,
         drop,
+        moveGroup,
       )
     }
     return {
@@ -378,17 +405,19 @@ function useDrag(layout: Layout, drop: Drop, handle?: string, ids?: string[]) {
 }
 
 export function useOrderedItems(layout: 'grid' | 'vertical', handle?: string) {
-  const { items, parent, write } = useNest()
+  const { items, parent, write, sorted, moveGroup } = useNest()
   return useReorder(
     layout,
     items.map((x) => x.id),
     (ids, id) => {
+      if (sorted) return
       void write('/items/' + id + '/move', {
         parent_id: parent,
         before_id: ids[ids.indexOf(id) + 1] ?? null,
       })
     },
     handle,
+    moveGroup,
   )
 }
 
@@ -406,17 +435,25 @@ export function useColumns(
   fields: Field[],
   layout: 'horizontal' | 'grid' | 'vertical',
   handle?: string,
+  shown = fields,
 ) {
   const { write } = useNest()
   const ids = columnIds(fields)
   const visible =
-    layout === 'horizontal' ? ids : ids.filter((id) => id !== 'name')
+    layout === 'horizontal'
+      ? columnIds(shown)
+      : ids.filter((id) => id !== 'name')
   return useReorder(
     layout,
     visible,
     (next) => {
       if (layout !== 'horizontal') next.splice(ids.indexOf('name'), 0, 'name')
-      void write('/fields/order', { owner_id: fields[0].owner_id, ids: next })
+      let i = 0
+      const full =
+        layout === 'horizontal'
+          ? ids.map((id) => (visible.includes(id) ? next[i++] : id))
+          : next
+      void write('/fields/order', { owner_id: fields[0].owner_id, ids: full })
     },
     handle,
   )

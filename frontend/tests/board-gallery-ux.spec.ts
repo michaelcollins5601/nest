@@ -1,3 +1,4 @@
+import { statusBoard, groupBy } from './collection-tools'
 import { expect, test, type Page } from '@playwright/test'
 
 async function openCollection(page: Page, name: string) {
@@ -25,6 +26,7 @@ test('Long notes stay inside board lanes and keep move and add controls usable',
   await modal.getByLabel('Notes').fill('A long board note. '.repeat(24))
   await save.click()
   await page.locator('[data-view=board]').click()
+  await statusBoard(page)
   await page.getByLabel('Edit lanes').click()
   const label = 'ממתין לאישור '.repeat(5).trim()
   await modal.getByLabel('Option 2').fill(label)
@@ -73,6 +75,7 @@ test('Regrouping or archiving a lane keeps the draft without a stale status', as
   const line = await openCollection(page, 'Venue workflow')
   const board = page.locator('[data-view=board]')
   await board.click()
+  await statusBoard(page)
   await expect(page.locator('.board-grid')).toBeVisible()
   await page.locator('[data-view=gallery]').click()
   await page.getByRole('button', { name: 'Add field', exact: true }).click()
@@ -85,7 +88,7 @@ test('Regrouping or archiving a lane keeps the draft without a stale status', as
   const tag = page.locator('.compose .tag')
   await page.getByLabel('Add to Done').click()
   await line.fill('Print tickets')
-  await page.getByLabel('Status field').selectOption({ label: 'Approval' })
+  await groupBy(page, 'Approval')
   await expect(line).toHaveValue('Print tickets')
   await expect(tag).toHaveCount(0)
   await page.getByLabel('Add to To do').click()
@@ -109,20 +112,25 @@ test('Gallery keeps its toolbar steady when toggling fields and restores card fo
   await line.press('Enter')
   await expect(page.locator('main .tree-name')).toHaveText('Check lighting')
   await page.locator('[data-view=board]').click()
+  await statusBoard(page)
   await expect(page.locator('.board-card')).toBeVisible()
   await page.locator('[data-view=gallery]').click()
   await page.setViewportSize({ width: 320, height: 760 })
-  const controls = page.locator('.gallery-tools')
+  const controls = page.locator('.collection-tools')
   const visibility = controls.getByRole('button', { name: 'Visible fields' })
   const add = controls.getByRole('button', { name: 'Add field' })
   await expect(visibility).toBeVisible()
   const before = await add.boundingBox()
   expect((await visibility.boundingBox())?.height).toBe(before?.height)
   await visibility.press('Space')
-  await expect(controls.getByLabel('Status')).toBeChecked()
+  await expect(
+    controls.getByRole('checkbox', { name: 'Status', exact: true }),
+  ).toBeChecked()
   expect(await add.boundingBox()).toEqual(before)
   await visibility.press('Space')
-  await expect(controls.getByLabel('Status')).toBeHidden()
+  await expect(
+    controls.getByRole('checkbox', { name: 'Status', exact: true }),
+  ).toBeHidden()
   const card = page.locator('.gallery-card')
   await card.click({ position: { x: 12, y: 90 } })
   await expect(page.locator('h1')).toHaveText('Check lighting')

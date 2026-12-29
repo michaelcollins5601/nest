@@ -1,4 +1,4 @@
-import { useReorder } from './reorder'
+import { useLocalOrder, useReorder } from './reorder'
 import InlineNote from './InlineNote'
 import { useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
 import {
@@ -17,7 +17,8 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  CalendarDays,
+  Layers,
+  Tag,
   Check,
   CircleCheck,
   CircleDashed,
@@ -26,22 +27,19 @@ import {
   Ellipsis,
   ListTree,
   Plus,
-  Settings2,
   X,
 } from 'lucide-react'
 import { useNest, type Field, type Item } from '../shared'
-import Select from './Select'
+import ItemFields from './ItemFields'
+import {
+  optionField,
+  unset,
+  type CollectionModel,
+  type Group as LaneInfo,
+} from './collectionModel'
 import './board.css'
 
-type LaneInfo = {
-  position: number
-  id: string
-  label: string
-  done: boolean
-  cards: Item[]
-}
 type Target = { lane: string; before: string | null }
-const unset = 'unassigned'
 
 // Keep the source in the flow. The pointer crosses stable card midpoints even
 // when the dragged card is taller than the other cards in its destination.
@@ -72,74 +70,9 @@ function destination(event: DragMoveEvent): Target | null {
   return hit ? { lane: String(hit.id), before: hit.data?.before ?? null } : null
 }
 
-export default function Board({
-  onGroupChange,
-}: {
-  onGroupChange: () => void
-}) {
-  const { parent, fields, t, write, editField, busy } = useNest()
-  const choices = fields.filter((f) => f.kind === 'status')
-  const key = 'nest.board.' + (parent ?? 'root')
-  const [group, setGroup] = useState(() => localStorage.getItem(key))
-  const field = choices.find((f) => f.id === group) ?? choices[0]
-  if (!field)
-    return (
-      <button
-        className="btn"
-        disabled={busy}
-        onClick={() =>
-          write(
-            '/views/' + (parent ?? 'root'),
-            { kind: 'board', lang: document.documentElement.lang },
-            'PUT',
-          )
-        }
-      >
-        {t('יצירת שדה סטטוס', 'Create status field')}
-      </button>
-    )
-  return (
-    <div className="board-view">
-      <div className="board-controls">
-        <label>
-          {t('קיבוץ לפי', 'Group by')}
-          {choices.length > 1 ? (
-            <Select
-              aria-label={t('שדה סטטוס', 'Status field')}
-              title={field.label}
-              value={field.id}
-              onChange={(e) => {
-                onGroupChange()
-                setGroup(e.target.value)
-                localStorage.setItem(key, e.target.value)
-              }}
-            >
-              {choices.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <bdi title={field.label}>{field.label}</bdi>
-          )}
-        </label>
-        <button
-          className="icon"
-          aria-label={t('עריכת עמודות', 'Edit lanes')}
-          title={t('עריכת עמודות', 'Edit lanes')}
-          onClick={() => editField(field)}
-        >
-          <Settings2 size={16} />
-        </button>
-      </div>
-      <BoardGrid key={field.id} field={field} />
-    </div>
-  )
-}
-
-function BoardGrid({ field }: { field: Field }) {
-  const { items, t, write } = useNest()
+export default function Board({ model }: { model: CollectionModel }) {
+  const { items, write } = useNest()
+  const { group: field, groupFor: laneFor, byKey, sorted } = model
   const [drag, setDrag] = useState<Item | null>(null)
   const [target, setTarget] = useState<Target | null>(null)
   const [moving, setMoving] = useState<Item | null>(null)
@@ -149,42 +82,12 @@ function BoardGrid({ field }: { field: Field }) {
       activationConstraint: { delay: 220, tolerance: 8 },
     }),
   )
-  const unassigned: LaneInfo = {
-    position: 0,
-    id: unset,
-    label: t('ללא סטטוס', 'Unassigned'),
-    done: false,
-    cards: [],
-  }
-  const lanes: LaneInfo[] = field.options
-    .filter((o) => !o.archived)
-    .map((o) => ({
-      position: o.display_position ?? Infinity,
-      id: o.id,
-      label: o.label,
-      done: o.is_done,
-      cards: [],
-    }))
-  const laneById = new Map(lanes.map((l) => [l.id, l]))
-  function laneFor(item: Item) {
-    return laneById.get(String(item.values[field.id])) ?? unassigned
-  }
-  for (const item of items) laneFor(item).cards.push(item)
-
   async function move(item: Item, to: Target) {
     setMoving(null)
     const from = laneFor(item)
-    if (
-      to.lane === from.id &&
-      (from.cards[from.cards.indexOf(item) + 1]?.id ?? null) === to.before
-    )
-      return
-    const saved = await write('/board/drop', {
-      item_id: item.id,
-      field_id: field.id,
-      option_id: to.lane === unset ? null : to.lane,
-      before_id: to.before,
-    })
+    const dest = byKey.get(to.lane)
+    if (!dest) return
+    const saved = await model.move(item, dest, to.before)
     // A lane change remounts the card, so the original dialog trigger is gone.
     if (moving && saved && from.id !== to.lane)
       requestAnimationFrame(() => {
@@ -197,21 +100,30 @@ function BoardGrid({ field }: { field: Field }) {
     setDrag(null)
     setTarget(null)
   }
-  const all = [unassigned, ...lanes].sort((a, b) => a.position - b.position)
-  const visible = all.filter(
-    (l) => l !== unassigned || l.cards.length || !lanes.length,
+  const order = useLocalOrder(
+    'nest-lanes-' + field?.id,
+    model.all.map((g) => g.id),
   )
+  const all = optionField(field)
+    ? model.all
+    : order.current.map((id) => byKey.get(id)!)
+  const shown = new Set(model.groups.map((g) => g.id))
+  const visible = all.filter((g) => shown.has(g.id))
   const dragLane = useReorder(
     'grid',
-    visible.map((l) => l.id),
+    visible.map((g) => g.id),
     (ids) => {
-      if (!ids.includes(unset)) ids.splice(all.indexOf(unassigned), 0, unset)
-      void write('/board/order', { field_id: field.id, ids })
+      if (!field) return
+      let i = 0
+      const next = all.map((g) => (shown.has(g.id) ? ids[i++] : g.id))
+      if (optionField(field))
+        void write('/board/order', { field_id: field.id, ids: next })
+      else order.save(next)
     },
     '.board-heading',
   )
   return (
-    <>
+    <div className="board-view">
       <DndContext
         sensors={sensors}
         collisionDetection={detect}
@@ -226,14 +138,14 @@ function BoardGrid({ field }: { field: Field }) {
           clear()
         }}
       >
-        <div className="board-grid">
+        <div className="board-grid" data-grouped={!!field}>
           {visible.map((lane) => (
             <Lane
               key={lane.id}
               lane={lane}
               reorder={dragLane(lane.id, lane.label)}
               field={field}
-              first={lane === lanes[0]}
+              first={field?.kind === 'status' && lane === model.all[1]}
               onMove={setMoving}
               target={target}
             />
@@ -253,11 +165,12 @@ function BoardGrid({ field }: { field: Field }) {
           item={moving}
           current={laneFor(moving)}
           lanes={all}
+          sorted={sorted}
           close={() => setMoving(null)}
           move={(to) => move(moving, to)}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -271,7 +184,7 @@ function Lane({
 }: {
   reorder: HTMLAttributes<HTMLElement>
   lane: LaneInfo
-  field: Field
+  field?: Field
   first: boolean
   onMove: (item: Item) => void
   target: Target | null
@@ -279,15 +192,18 @@ function Lane({
   const { t, add } = useNest()
   const { setNodeRef } = useDroppable({ id: lane.id })
   const over = target?.lane === lane.id
-  const Icon =
-    lane.id === unset
+  const Icon = !field
+    ? Layers
+    : lane.id === unset
       ? CircleMinus
-      : lane.done
-        ? CircleCheck
-        : first
-          ? CircleDashed
-          : CircleDot
-  const plus = () => add(field.id, lane.id === unset ? null : lane.id)
+      : field.kind !== 'status'
+        ? Tag
+        : lane.done
+          ? CircleCheck
+          : first
+            ? CircleDashed
+            : CircleDot
+  const plus = () => add(field?.id, lane.value)
   return (
     <section
       className={'board-lane' + (over ? ' is-target' : '')}
@@ -363,15 +279,17 @@ function Card({
         (insert ? ' insert-before' : '')
       }
     >
-      <button
-        type="button"
-        className="board-open"
-        id={'card-' + item.id}
-        onClick={() => open(item.id)}
-        {...listeners}
-      >
-        <CardText item={item} />
-      </button>
+      <div className="card-body" {...listeners}>
+        <button
+          type="button"
+          className="board-open"
+          id={'card-' + item.id}
+          onClick={() => open(item.id)}
+        >
+          <CardText item={item} />
+        </button>
+        <ItemFields item={item} />
+      </div>
       {item.note && <InlineNote item={item} />}
       <button
         className="icon board-move"
@@ -388,29 +306,10 @@ function Card({
 }
 
 function CardText({ item }: { item: Item }) {
-  const { childrenOf, fields, he, t } = useNest()
+  const { childrenOf, t } = useNest()
   const children = childrenOf(item.id).length
-  const category = fields.find((f) => f.kind === 'select' && item.values[f.id])
-  const option = category?.options.find(
-    (o) => o.id === item.values[category.id] && !o.archived,
-  )
-  const date = fields.find((f) => f.kind === 'date' && item.values[f.id])
-  const dateText =
-    date &&
-    new Date(item.values[date.id] + 'T12:00:00').toLocaleDateString(
-      he ? 'he-IL' : 'en-US',
-      { month: 'short', day: 'numeric' },
-    )
   return (
     <>
-      {option && (
-        <span
-          className="board-tag"
-          data-color={category!.options.indexOf(option) % 4}
-        >
-          <bdi>{option.label}</bdi>
-        </span>
-      )}
       <span className="board-name">
         {item.icon && (
           <bdi className="custom-symbol" aria-hidden="true">
@@ -419,20 +318,12 @@ function CardText({ item }: { item: Item }) {
         )}
         <bdi>{item.name}</bdi>
       </span>
-      {(dateText || children > 0) && (
+      {children > 0 && (
         <span className="board-meta">
-          {dateText && (
-            <span>
-              <CalendarDays size={14} />
-              {dateText}
-            </span>
-          )}
-          {children > 0 && (
-            <span title={t('פריטים בפנים', 'Child items')}>
-              <ListTree size={15} />
-              {children}
-            </span>
-          )}
+          <span>
+            <ListTree size={15} />
+            {children} {t('פריטים בפנים', 'child items')}
+          </span>
         </span>
       )}
     </>
@@ -443,11 +334,13 @@ function MoveDialog({
   item,
   current,
   lanes,
+  sorted,
   close,
   move,
 }: {
   item: Item
   current: LaneInfo
+  sorted: boolean
   lanes: LaneInfo[]
   close: () => void
   move: (to: Target) => void
@@ -481,21 +374,25 @@ function MoveDialog({
             <X size={16} />
           </button>
         </div>
-        <p>{t('העברה לעמודה', 'Move to lane')}</p>
-        {lanes.map((l) => (
-          <button
-            key={l.id}
-            className="lane-choice"
-            disabled={l === current}
-            onClick={() => move({ lane: l.id, before: null })}
-          >
-            <bdi>{l.label}</bdi>
-            {l === current && <Check size={15} />}
-          </button>
-        ))}
+        {lanes.length > 1 && (
+          <>
+            <p>{t('העברה לעמודה', 'Move to lane')}</p>
+            {lanes.map((l) => (
+              <button
+                key={l.id}
+                className="lane-choice"
+                disabled={l === current}
+                onClick={() => move({ lane: l.id, before: null })}
+              >
+                <bdi>{l.label}</bdi>
+                {l === current && <Check size={15} />}
+              </button>
+            ))}
+          </>
+        )}
         <div className="board-order">
           <button
-            disabled={index <= 0}
+            disabled={sorted || index <= 0}
             onClick={() =>
               move({ lane: current.id, before: current.cards[index - 1].id })
             }
@@ -504,7 +401,7 @@ function MoveDialog({
             {t('למעלה', 'Up')}
           </button>
           <button
-            disabled={index < 0 || index === current.cards.length - 1}
+            disabled={sorted || index < 0 || index === current.cards.length - 1}
             onClick={() =>
               move({
                 lane: current.id,

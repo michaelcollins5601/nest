@@ -22,7 +22,7 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
     await expect(modal).toHaveCount(0)
   }
   async function field(label: string, kind: string) {
-    await main.getByRole('button', { name: 'Add field', exact: true }).click()
+    await main.getByRole('button', { name: 'Add column', exact: true }).click()
     await modal.getByLabel('Field name').fill(label)
     await modal.getByLabel('Field type').selectOption(kind)
     if (kind === 'multi') {
@@ -44,8 +44,12 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
   await main.locator('.tree-name').filter({ hasText: 'Systems 101' }).click()
   await add('Lab 1')
   await view('table')
+  const progress = main.getByRole('progressbar', { name: 'Progress' })
+  await expect(progress).toHaveCount(0)
   await field('Finished', 'checkbox')
+  await expect(progress).toHaveAttribute('value', '0')
   await page.getByLabel('Finished · Lab 1', { exact: true }).check()
+  await expect(progress).toHaveAttribute('value', '1')
   await expect(
     page.getByLabel('Finished · Lab 1', { exact: true }),
   ).toBeEnabled()
@@ -79,6 +83,7 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
     'href',
     'https://example.org/',
   )
+  await page.getByRole('button', { name: 'Show toolbar' }).click()
   await page.getByText('Visible fields', { exact: true }).click()
   await page.getByLabel('Homepage', { exact: true }).uncheck()
   await page.reload()
@@ -92,14 +97,26 @@ test('Gallery shares rich fields and edits with Table, and displays computed pro
     main.locator('tbody tr').first().locator('.many-chip'),
   ).toHaveCount(3)
   await field('Course stage', 'status')
+  await expect(progress).toHaveCount(0)
+  await main.getByLabel('Edit field Course stage').click()
+  await modal.getByText('Use for completion').click()
+  await save()
+  await expect(progress).toHaveAttribute('max', '2')
+  await expect(progress).toHaveAttribute('value', '0')
   const stage = main.getByLabel('Course stage · Networks')
   await stage.selectOption({ label: 'Done' })
+  await expect(progress).toHaveAttribute('value', '1')
+  await view('list')
+  await expect(progress).toBeVisible()
+  await expect(main.getByText('1 / 2', { exact: true })).toBeVisible()
+  await view('table')
   await expect(stage).toBeEnabled()
   await main.getByLabel('Edit field Course stage').click()
   await modal.getByLabel('Field type').selectOption('number')
   await expect(modal.getByRole('alert')).toContainText('cannot be converted')
   await modal.getByLabel('Field type').selectOption('select')
   await save()
+  await expect(progress).toHaveCount(0)
   await expect(main.locator('th[data-kind=select]')).toContainText(
     'Course stage',
   )

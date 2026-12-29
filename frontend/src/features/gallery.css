@@ -1,9 +1,6 @@
 .field-form .role-choice,
-.gallery-tools,
-.gallery-tools label,
 .gallery-heading,
 .gallery-heading > button:first-child,
-.gallery-progress,
 .many,
 .many-chip,
 .web-link {
@@ -11,43 +8,17 @@
   align-items: center;
   gap: 8px;
 }
-.gallery-tools {
-  align-items: start;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-.gallery-tools [aria-expanded='true'] {
-  background: var(--soft);
-  color: var(--accent);
-}
-.gallery-tools > div:not([hidden]) {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-.gallery-tools label {
-  cursor: pointer;
-  min-height: 32px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.gallery-tools input {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-}
 @media (max-width: 599px), (pointer: coarse) {
-  .gallery-tools label,
-  .gallery-tools button,
   .gallery-heading > button {
     min-height: 44px;
   }
 }
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--gallery-size, 290px), 100%), 1fr)
+  );
   gap: 16px;
 }
 .gallery-card,
@@ -100,8 +71,7 @@
 .gallery-add,
 .gallery-heading small,
 .gallery-card .gallery-note,
-.gallery-card dt,
-.gallery-progress {
+.gallery-card dt {
   color: var(--muted);
 }
 .gallery-add {
@@ -131,29 +101,6 @@
 .gallery-card dd {
   flex: 1 1 54%;
   min-width: 0;
-}
-.gallery-progress {
-  margin-top: auto;
-  font-size: 13px;
-}
-.gallery-progress progress {
-  appearance: none;
-  flex: 1;
-  min-width: 0;
-  height: 8px;
-  border: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--line);
-}
-.gallery-progress progress::-webkit-progress-bar {
-  background: transparent;
-}
-.gallery-progress progress::-webkit-progress-value {
-  background: var(--green);
-}
-.gallery-progress progress::-moz-progress-bar {
-  background: var(--green);
 }
 .many {
   flex-wrap: wrap;

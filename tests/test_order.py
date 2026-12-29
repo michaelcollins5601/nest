@@ -8,6 +8,8 @@ class DisplayOrder(Workspace):
         self.write('/fields', owner_id=course, kind='number', label='Credits')
         credits = self.state['fields'][0]['id']
         self.value(task, credits, 6)
+        self.write('/fields', owner_id=course, kind='status', label='Status',
+                   options=[dict(label='To do'), dict(label='In progress'), dict(label='Done', is_done=True)])
         self.write('/views/' + course, method='PUT', kind='board')
         status = self.state['fields'][1]
         start, middle, done = [o['id'] for o in status['options']]
@@ -49,6 +51,8 @@ class DisplayOrder(Workspace):
         self.write('/fields', kind='text', label='New')
         self.assertEqual([f['label'] for f in self.state['fields'] if not f['owner_id']], ['A', 'B', 'New'])
         self.assertIsNone(next(f for f in self.state['fields'] if f['id'] == c).get('display_position'))
+        self.write('/fields', owner_id=None, kind='status', label='Status',
+                   options=[dict(label='To do'), dict(label='In progress'), dict(label='Done', is_done=True)])
         self.write('/views/root', method='PUT', kind='board')
         status = self.state['fields'][-1]
         self.write('/board/order', field_id=status['id'], ids=['unassigned', a], status=422)

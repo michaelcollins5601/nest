@@ -1,0 +1,36 @@
+.item-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.item-progress.compact {
+  gap: 8px;
+  margin: auto 0 0;
+  font-size: 13px;
+}
+.item-progress bdi {
+  white-space: nowrap;
+}
+.item-progress progress {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+.item-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+.item-progress progress::-webkit-progress-value {
+  background: var(--green);
+}
+.item-progress progress::-moz-progress-bar {
+  background: var(--green);
+}

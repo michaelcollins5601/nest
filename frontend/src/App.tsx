@@ -39,6 +39,7 @@ import { historySwipes, pushPage } from './historySwipes'
 import {
   Workspace,
   useNest,
+  type CellValue,
   type Field,
   type Item,
   type ID,
@@ -52,9 +53,8 @@ import {
   type CaptureDraft,
 } from './features/Outline'
 import FieldEditor from './features/FieldEditor'
-import Board from './features/Board'
-import Table from './features/Table'
-import Gallery from './features/Gallery'
+import Collection from './features/Collection'
+import ItemProgress from './features/ItemProgress'
 import SmartView from './features/SmartView'
 type Popup =
   | 'path'
@@ -69,6 +69,7 @@ const locationID = () =>
     ? 'smart:' + location.pathname.slice(7)
     : (location.pathname.match(/^\/items\/([a-f0-9-]+)$/)?.[1] ?? null)
 const compact = () => matchMedia('(max-width:899px)').matches
+
 function Trash({
   items,
   fields,
@@ -129,6 +130,33 @@ function Trash({
       )}
     </>
   )
+}
+
+function useCollectionView(initial: View | undefined) {
+  const [selected, setSelected] = useState<View | null>(() => {
+    const saved =
+      sessionStorage.getItem('nest-view') ?? localStorage.getItem('nest-view')
+    return saved === 'list' ||
+      saved === 'table' ||
+      saved === 'board' ||
+      saved === 'gallery'
+      ? saved
+      : null
+  })
+  // Only the first snapshot seeds a tab. Navigation and background sync
+  // must never replace the tab's choice with a collection's saved view.
+  useLayoutEffect(() => {
+    const kind = selected ?? initial
+    if (!kind) return
+    if (!selected) setSelected(kind)
+    sessionStorage.setItem('nest-view', kind)
+  }, [initial, selected])
+
+  function select(kind: View) {
+    setSelected(kind)
+    localStorage.setItem('nest-view', kind)
+  }
+  return [selected ?? initial ?? 'list', select] as const
 }
 
 function Modal({
@@ -208,7 +236,6 @@ export default function App() {
 
   const [drafts] = useState(() => new Map<ID, CaptureDraft>())
   const [lane, setLane] = useState<Lane | null>(null)
-  const pendingView = useRef<{ parent: ID; kind: View } | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const close = () => show(null)
   const home = t('המרחב שלי', 'My workspace')
@@ -233,7 +260,10 @@ export default function App() {
   for (let id = parent; id; id = index.get(id)?.parent_id ?? null)
     trail.unshift(index.get(id)!)
   const current = trail.at(-1)
-  const view = state?.views[parent ?? 'root'] || 'list'
+  const ownerKey = parent ?? 'root'
+  const [view, selectView] = useCollectionView(
+    state && (state.views[ownerKey] ?? 'list'),
+  )
   const title = smartKey
     ? (state?.smart_views.find((v) => v.id === smartKey)?.name ??
       t('תצוגות חכמות', 'Smart views'))
@@ -287,7 +317,7 @@ export default function App() {
       media.removeEventListener('change', resize)
     }
   }, [])
-  function changeHistory(redo: boolean) {
+  async function changeHistory(redo: boolean) {
     if (
       external &&
       !window.confirm(
@@ -298,7 +328,16 @@ export default function App() {
       )
     )
       return
-    void write(redo ? '/redo' : '/undo', {})
+    const saved = await write(redo ? '/redo' : '/undo', {})
+    if (
+      !saved ||
+      locationID() !== parent ||
+      sessionStorage.getItem('nest-view') !== view
+    )
+      return
+    const previous = state?.views[ownerKey] ?? 'list'
+    const next = saved.views[ownerKey] ?? 'list'
+    if (previous === view && next !== previous) selectView(next)
   }
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
@@ -325,7 +364,7 @@ export default function App() {
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)
-  }, [popup, busy, state, write, external, he])
+  }, [popup, busy, state, write, external, he, parent, view])
   function open(id: ID) {
     close()
     if (compact()) setRail(null)
@@ -342,7 +381,7 @@ export default function App() {
     setDismissed(false)
     window.scrollTo(0, 0)
   }
-  function add(field_id?: string, option_id?: ID) {
+  function add(field_id?: string, option_id?: CellValue) {
     setDismissed(false)
     setLane({ field_id, option_id })
     requestAnimationFrame(() => {
@@ -354,24 +393,10 @@ export default function App() {
   async function switchView(kind: View) {
     close()
     setDismissed(false)
-    // A second click can arrive before the server reflects the first one.
-    const pending = pendingView.current
-    if ((pending?.parent === parent ? pending.kind : view) === kind) return
-    const request = { parent, kind }
-    pendingView.current = request
-    const saved = await write(
-      '/views/' + (parent ?? 'root'),
-      { kind, lang: prefs.lang },
-      'PUT',
-    )
-    if (pendingView.current === request) {
-      pendingView.current = null
-      if (saved && locationID() === parent) {
-        setLane((current) =>
-          current === lane ? (drafts.has(parent) ? {} : null) : current,
-        )
-      }
-    }
+    if (view === kind) return
+    selectView(kind)
+    setLane(lane ?? (drafts.has(parent) ? {} : null))
+    await write('/views/' + ownerKey, { kind, lang: prefs.lang }, 'PUT')
   }
   const warning = error && (
     <div className="warning" role="alert">
@@ -466,35 +491,32 @@ export default function App() {
         {label}
       </button>
     ))
-  // Editing lanes or undoing a view change can invalidate an open draft's destination.
-  const activeLane =
-    view === 'board' &&
-    lane?.field_id &&
-    fields.some(
-      (f) =>
-        f.id === lane.field_id &&
-        f.kind === 'status' &&
-        (lane.option_id == null ||
-          f.options.some((o) => o.id === lane.option_id && !o.archived)),
+  const compose = (target: Lane, label?: string) =>
+    dismissed ? (
+      <button className="btn" onClick={() => add()}>
+        <Plus size={16} />
+        {t('הוספה', 'Add')}
+      </button>
+    ) : (
+      <Composer
+        drafts={drafts}
+        table={view === 'table'}
+        lane={target}
+        label={label}
+        cancel={() => {
+          setLane(null)
+          setDismissed(true)
+        }}
+        actions={() => show('actions')}
+      />
     )
-  const composer = (
-    <Composer
-      drafts={drafts}
-      table={view === 'table'}
-      lane={activeLane ? lane : {}}
-      cancel={() => {
-        setLane(null)
-        setDismissed(true)
-      }}
-      actions={() => show('actions')}
-    />
-  )
   return (
     <Workspace.Provider
       value={{
         ...pinState,
         state,
         paths,
+        index,
         parent,
         t,
         he,
@@ -694,29 +716,15 @@ export default function App() {
                   className="page-note"
                 />
               )}
-              <div className="tabs">{tabs}</div>
-              <div key={parent ?? 'root'} className="surface">
-                {view === 'board' && lane && composer}
-                {view === 'list' ? (
-                  <Outline />
-                ) : view === 'table' ? (
-                  <Table composing={!!lane} />
-                ) : view === 'gallery' ? (
-                  <Gallery />
-                ) : (
-                  <Board onGroupChange={() => setLane((lane) => lane && {})} />
-                )}
-                {(view === 'list' ||
-                  ((view === 'table' || view === 'gallery') && lane)) &&
-                  (dismissed ? (
-                    <button className="btn" onClick={() => add()}>
-                      <Plus size={16} />
-                      {t('הוספה', 'Add')}
-                    </button>
-                  ) : (
-                    composer
-                  ))}
-              </div>
+              <Collection
+                key={ownerKey}
+                tabs={tabs}
+                progress={<ItemProgress progress={current?.progress} />}
+                view={view}
+                lane={lane}
+                compose={compose}
+                regroup={() => setLane((previous) => previous && {})}
+              />
             </>
           )}
         </main>

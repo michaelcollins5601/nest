@@ -1,3 +1,4 @@
+import { statusBoard } from './collection-tools'
 import { expect, test, type Page } from '@playwright/test'
 
 async function add(page: Page, name: string) {
@@ -89,6 +90,7 @@ test('A long lane label leaves room to type and the editor still fits a phone', 
   await (await add(page, 'Lane capture')).click()
   await page.setViewportSize({ width: 320, height: 568 })
   await page.locator('[data-view="board"]').click()
+  await statusBoard(page)
   await page.getByRole('button', { name: 'Edit lanes' }).click()
   const label =
     'In progress awaiting approval from the editorial team for publication'
@@ -123,7 +125,9 @@ test('The emoji picker fits landscape and Hebrew notes align with English titles
   await page.getByRole('button', { name: '📚' }).click()
   await page.getByLabel('Notes', { exact: true }).fill('הערה')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const entry = row.locator('..')
+  const entry = page
+    .locator('main .outline-entry')
+    .filter({ hasText: 'Landscape example' })
   await expect(entry.locator('.inline-note')).toHaveText('הערה')
   const edges = await entry
     .locator('.name-copy > bdi, .inline-note > bdi')

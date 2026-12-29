@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from pydantic import Field
 
-from .items import Label, Payload, path
+from .items import CellValue, Label, Payload, path
 
 
 Kind = Literal["text", "number", "date", "checkbox", "select", "status", "url", "multi", "relation"]
@@ -52,7 +52,7 @@ class EditField(Payload):
 
 
 class Cell(Payload):
-    value: str | int | float | bool | list[str] | None
+    value: CellValue
 
 
 class EmptyArchive(Payload):
@@ -116,8 +116,8 @@ def order_columns(db, body: ColumnOrder):
 def order_lanes(db, body: LaneOrder):
     field = get_field(db, body.field_id)
     path(db, field["owner_id"])
-    if field["archived"] or field["kind"] != "status":
-        raise HTTPException(422, "Select an active status field")
+    if field["archived"] or field["kind"] not in ("status", "select"):
+        raise HTTPException(422, "Select an active status or select field")
     rows = db.execute("""
         SELECT id, archived, display_position FROM options WHERE field_id=?
         ORDER BY display_position IS NULL, display_position, position
@@ -220,12 +220,6 @@ def edit(db, field_id, body: EditField):
         assign_role(db, field_id, body.role)
     elif body.archived is False:
         assign_role(db, field_id, field["role"])
-    # A board without an active grouping column cannot display its lanes.
-    owner = field["owner_id"]
-    db.execute("""
-        UPDATE views SET kind='table' WHERE owner_key=? AND kind='board'
-        AND NOT EXISTS (SELECT 1 FROM fields WHERE owner_id IS ? AND kind='status' AND archived=0)
-    """, (owner or "root", owner))
 
 
 def valid(db, field, value):
@@ -290,13 +284,11 @@ def set_many(db, uid, field, value):
         db.execute("INSERT INTO item_values VALUES (?,?,?)", (uid, field_id, json.dumps(value)))
 
 
-def set_cell(db, uid, field_id, value, *, status_only=False):
+def set_cell(db, uid, field_id, value):
     field = get_field(db, field_id)
     item = path(db, uid)[-1]
     if field["archived"] or item["parent_id"] != field["owner_id"]:
         raise HTTPException(422, "Field is unavailable here")
-    if status_only and field["kind"] != "status":
-        raise HTTPException(422, "Board changes require a status field")
     if field["kind"] in ("relation", "multi"):
         return set_many(db, uid, field, value)
     if value is None:

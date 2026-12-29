@@ -1,3 +1,4 @@
+import { statusBoard } from './collection-tools'
 import { test, expect, type Page } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
@@ -68,7 +69,7 @@ test('Numeric field, board, reload and drag', async ({ page }) => {
   await add(page, 'Draft')
   await view(page, 'table')
   await page
-    .getByRole('button', { name: 'Add field', exact: true })
+    .getByRole('button', { name: 'Add column', exact: true })
     .first()
     .click()
   await page.getByLabel('Field name').fill('Credits')
@@ -78,6 +79,7 @@ test('Numeric field, board, reload and drag', async ({ page }) => {
   await value.fill('0')
   await value.press('Tab')
   await view(page, 'board')
+  await statusBoard(page)
   const card = page.locator('.board-card').first()
   await expect(card).toContainText('Draft')
   const source = await card.boundingBox(),
@@ -141,6 +143,7 @@ test('Lane creation, lost response, clear status and rejected drop', async ({
   await add(page, 'Tasks')
   await page.locator('main').getByText('Tasks', { exact: true }).click()
   await view(page, 'board')
+  await statusBoard(page)
   const lane = page.locator('.board-lane').filter({ hasText: 'In progress' })
   await lane.locator('.board-add').click()
   await add(page, 'Proof')
@@ -203,16 +206,19 @@ test('Hebrew course, table scope, real tree drag and nested board', async ({
   await page.keyboard.press('Escape')
   await add(page, 'אוניברסיטה')
   await page.locator('main').getByText('אוניברסיטה', { exact: true }).click()
+  const composer = page.locator('#composer')
+  await expect(composer).toHaveAttribute('placeholder', 'הוספת פריט')
   await add(page, 'מערכות הפעלה')
+  await expect(composer).toHaveAttribute('placeholder', 'שם הפריט הבא')
   await add(page, 'מעבדה xv6')
-  await page.locator('#composer').press('Escape')
-  await expect(page.locator('#composer')).toHaveCount(0)
+  await composer.press('Escape')
+  await expect(composer).toHaveCount(0)
   const rows = page.locator('main .tree-row')
   await rows.last().dragTo(rows.first())
   await expect(page.locator('main [data-depth="1"]')).toContainText('מעבדה')
   await view(page, 'table')
   await page
-    .getByRole('button', { name: 'הוספת שדה', exact: true })
+    .getByRole('button', { name: 'הוספת עמודה', exact: true })
     .first()
     .click()
   await page.getByLabel('שם השדה').fill('נקודות')
@@ -221,6 +227,7 @@ test('Hebrew course, table scope, real tree drag and nested board', async ({
   await expect(page.locator('table')).toContainText('נקודות')
   await page.locator('table .item-link').first().click()
   await view(page, 'board')
+  await statusBoard(page, true)
   await page.locator('.board-move').click()
   await page.locator('.lane-choice').getByText('בתהליך').click()
   await expect(page.getByRole('region', { name: 'בתהליך' })).toContainText(

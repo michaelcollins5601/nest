@@ -1,3 +1,4 @@
+import { statusBoard } from './collection-tools'
 import { expect, test } from '@playwright/test'
 
 test('History, title editing, keyboard focus and settings placement', async ({
@@ -90,6 +91,7 @@ test('Themed field menus and calendar in cells and editor', async ({
   await input.press('Enter')
   await page.locator('main .tree-row').first().waitFor()
   await page.locator('[data-view="board"]').click()
+  await statusBoard(page)
   await page.locator('.board-card').first().waitFor()
   await page.locator('[data-view="table"]').click()
   const status = page.locator('.choice select')
@@ -109,7 +111,7 @@ test('Themed field menus and calendar in cells and editor', async ({
   await expect(display).toHaveText('')
   await page.reload()
   await expect(display).toHaveText('')
-  await page.getByRole('button', { name: 'Add field', exact: true }).click()
+  await page.getByRole('button', { name: 'Add column', exact: true }).click()
   await page.getByLabel('Field name').fill('Due')
   await page.getByLabel('Field type').selectOption('date')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -177,7 +179,7 @@ test('Empty Hebrew controls start on the right and switch with typed content', a
   await expect(page.locator('dialog textarea')).toHaveCSS('direction', 'rtl')
   await page.keyboard.press('Escape')
   await page.locator('[data-view="table"]').click()
-  await page.getByRole('button', { name: 'הוספת שדה', exact: true }).click()
+  await page.getByRole('button', { name: 'הוספת עמודה', exact: true }).click()
   const field = page.getByPlaceholder('למשל, נקודות זכות')
   await expect(field).toHaveCSS('direction', 'rtl')
   await expect(field).toHaveCSS('text-align', 'start')
@@ -210,7 +212,7 @@ test('Numeric values follow the interface alignment without reversing signed dec
   await line.fill('קורס')
   await line.press('Enter')
   await page.locator('[data-view=table]').click()
-  await page.getByRole('button', { name: 'הוספת שדה', exact: true }).click()
+  await page.getByRole('button', { name: 'הוספת עמודה', exact: true }).click()
   await page.getByLabel('שם השדה').fill('ציון')
   await page.getByLabel('סוג השדה').selectOption('number')
   await page.getByRole('button', { name: 'שמירה', exact: true }).click()

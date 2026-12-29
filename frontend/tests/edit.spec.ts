@@ -1,3 +1,4 @@
+import { statusBoard } from './collection-tools'
 import { expect, test } from '@playwright/test'
 
 test('Right-click edits a single item across the tree, table, board and sidebar', async ({
@@ -26,7 +27,7 @@ test('Right-click edits a single item across the tree, table, board and sidebar'
   await expect(main.locator('.tree-row')).toContainText('First draft')
   await expect(main.locator('.tree-row')).toContainText('📚')
   await page.locator('[data-view="table"]').click()
-  await main.getByRole('button', { name: 'Add field', exact: true }).click()
+  await main.getByRole('button', { name: 'Add column', exact: true }).click()
   await dialog.getByLabel('Field name').fill('Points')
   await dialog.getByLabel('Field type').selectOption('number')
   await save.click()
@@ -37,6 +38,7 @@ test('Right-click edits a single item across the tree, table, board and sidebar'
   await save.click()
   await expect(main.getByLabel('Points · Scored')).toHaveValue('0')
   await page.locator('[data-view="board"]').click()
+  await statusBoard(page)
   await main.locator('.board-open').click({ button: 'right' })
   await name.fill('Final name')
   await dialog.getByLabel('Notes', { exact: true }).fill('Reviewed')

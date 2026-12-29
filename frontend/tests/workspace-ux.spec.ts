@@ -145,6 +145,84 @@ test('A new search keeps the input still and only announces an empty result afte
   await expect(page.locator('h1')).toHaveText('Findings sample')
 })
 
+test('View follows navigation and reload without creating fields on entry', async ({
+  page,
+}) => {
+  const { id } = await makePath(page, ['Degree', 'Term', 'Databases'])
+  await page.goto('/items/' + id)
+  const active = page.locator('main [data-view][aria-pressed=true]')
+  const view = (kind: string) => page.locator('main [data-view=' + kind + ']')
+  await view('gallery').click()
+  await expect(active).toHaveAttribute('data-view', 'gallery')
+  await page.locator('nav').getByText('Term').click()
+  await expect(page.locator('.gallery-card')).toContainText('Databases')
+  await page.locator('.gallery-card').click()
+  await expect(page.locator('h1')).toHaveText('Databases')
+  const savedView = page.waitForResponse('**/api/views/' + id)
+  await view('board').click()
+  await expect(page.locator('.board-lane')).toHaveCount(1)
+  // The new layout renders before the server records the view preference.
+  const saved = await savedView
+  expect(saved.ok()).toBeTruthy()
+  const { revision, fields } = await saved.json()
+  expect(fields).not.toContainEqual(expect.objectContaining({ owner_id: id }))
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Term')
+  await expect(active).toHaveAttribute('data-view', 'board')
+  await expect(page.locator('[data-lane=unassigned]')).toContainText(
+    'Databases',
+  )
+  await page.reload()
+  await expect(active).toHaveAttribute('data-view', 'board')
+  await expect(page.locator('.board-heading')).toContainText('כל הפריטים')
+  expect(await (await page.request.get('/api/revision')).json()).toEqual({
+    revision,
+  })
+  await page.locator('.board-add').click()
+  await page.locator('#composer').fill('Networking')
+  await page.locator('#composer').press('Enter')
+  await expect(page.locator('.board-card')).toHaveCount(2)
+  await page.locator('.board-move').last().click()
+  await page.getByRole('button', { name: 'למעלה', exact: true }).click()
+  await expect(page.locator('.board-name')).toHaveText([
+    'Networking',
+    'Databases',
+  ])
+  await view('table').click()
+  await page.locator('.item-link').filter({ hasText: 'Databases' }).click()
+  await expect(page.locator('h1')).toHaveText('Databases')
+  await expect(active).toHaveAttribute('data-view', 'table')
+  await page.locator('nav .workspace-home').click()
+  await expect(page.locator('h1')).toHaveText('המרחב שלי')
+  await expect(active).toHaveAttribute('data-view', 'table')
+})
+
+test('A second tab can change its view without switching the first tab', async ({
+  page,
+  context,
+}) => {
+  const { id } = await makePath(page, ['Two windows'])
+  await page.goto('/items/' + id)
+  await page.locator('[data-view=gallery]').click()
+  await expect(page.locator('.gallery-grid')).toBeVisible()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.locator('.gallery-grid')).toBeVisible()
+  await other.goto('/items/' + id)
+  const synced = page.waitForResponse('**/api/state')
+  await other.locator('[data-view=table]').click()
+  await expect(other.locator('table')).toBeVisible()
+  await expect(other.locator('main')).toHaveAttribute('aria-busy', 'false')
+  await page.bringToFront()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await synced
+  await expect(page.locator('.gallery-grid')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.gallery-grid')).toBeVisible()
+  await expect(other.locator('table')).toBeVisible()
+})
+
 test('Returning to List during a slow view change honors the last click', async ({
   page,
 }) => {

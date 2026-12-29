@@ -25,6 +25,7 @@ export type Field = {
   options: Option[]
   archived: boolean
 }
+export type CellValue = string | number | boolean | string[] | null
 export type Item = {
   note: string
   icon: string
@@ -54,6 +55,7 @@ export type Context = {
   togglePin: (id: string) => void
   state: Snapshot
   paths: Map<string, string>
+  index: Map<string, Item>
   parent: ID
   items: Item[]
   fields: Field[]
@@ -68,7 +70,10 @@ export type Context = {
   open: (id: ID) => void
   menu: (item: Item) => void
   editField: (field?: Field) => void
-  add: (field_id?: string, option_id?: string | null) => void
+  add: (field_id?: string, option_id?: CellValue) => void
+  sorted?: boolean
+  moveGroup?: (id: string, target: string) => void
+  visibleFields?: Field[]
   busy: boolean
 }
 export const Workspace = createContext<Context>(null!)

@@ -296,13 +296,13 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
 }
 
 export default function Table({ composing }: { composing: boolean }) {
-  const { items, fields, t, editField, add } = useNest()
+  const { items, fields, visibleFields = fields, t, editField, add } = useNest()
   const rowDrag = useOrderedItems('vertical', '.name-cell')
-  const columnDrag = useColumns(fields, 'horizontal')
-  const byId = new Map(fields.map((f) => [f.id, f]))
-  const columns = columnIds(fields).map((id) => byId.get(id))
+  const columnDrag = useColumns(fields, 'horizontal', undefined, visibleFields)
+  const byId = new Map(visibleFields.map((f) => [f.id, f]))
+  const columns = columnIds(visibleFields).map((id) => byId.get(id))
   const name = t('שם', 'Name')
-  const addLabel = t('הוספת שדה', 'Add field')
+  const addLabel = t('הוספת עמודה', 'Add column')
   return (
     <>
       <div className="table-scroll">
