@@ -1,3 +1,4 @@
+import Select from './Select'
 import IconPicker from './IconPicker'
 import { Many, RichValue } from './RichValue'
 import DatePicker from './DatePicker'
@@ -47,7 +48,7 @@ function FieldControl({
     )
   if (field.kind === 'checkbox') {
     return (
-      <select
+      <Select
         {...props}
         value={value === null ? '' : String(value)}
         onChange={(e) =>
@@ -57,12 +58,12 @@ function FieldControl({
         <option value="">{t('ללא ערך', 'No value')}</option>
         <option value="true">{t('כן', 'Yes')}</option>
         <option value="false">{t('לא', 'No')}</option>
-      </select>
+      </Select>
     )
   }
   if (field.kind === 'select' || field.kind === 'status') {
     return (
-      <select
+      <Select
         {...props}
         value={String(value ?? '')}
         onChange={(e) => change(e.target.value || null)}
@@ -82,7 +83,7 @@ function FieldControl({
               {o.archived ? t(' (בארכיון)', ' (archived)') : ''}
             </option>
           ))}
-      </select>
+      </Select>
     )
   }
   return (
@@ -91,7 +92,7 @@ function FieldControl({
       type={field.kind}
       pattern={field.kind === 'url' ? '[Hh][Tt][Tt][Pp][Ss]?://.+' : undefined}
       step={field.kind === 'number' ? 'any' : undefined}
-      dir="auto"
+      dir={field.kind === 'number' ? 'ltr' : 'auto'}
       placeholder=" "
       value={String(value ?? '')}
       onChange={(e) => change(e.target.value || null)}
@@ -151,7 +152,7 @@ export default function ItemMenu({
   )
   return (
     <div className="item-menu">
-      <h2>{t('עריכת פריט', 'Edit item')}</h2>
+      <h2 id="modal-heading">{t('עריכת פריט', 'Edit item')}</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -219,10 +220,11 @@ export default function ItemMenu({
       </form>
       <fieldset className="edit-actions" disabled={busy || dirty}>
         <h3>{t('העברה אל', 'Move to')}</h3>
-        <div className="flex gap-2">
-          <select
-            className="input grow"
+        <div className="destination">
+          <Select
+            className="input"
             aria-label={t('יעד', 'Destination')}
+            title={paths.get(target) ?? t('המרחב שלי', 'My workspace')}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           >
@@ -234,7 +236,7 @@ export default function ItemMenu({
                   {path}
                 </option>
               ))}
-          </select>
+          </Select>
           <button
             className="btn"
             disabled={target === (x.parent_id ?? '')}

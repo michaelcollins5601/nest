@@ -1,14 +1,14 @@
 import { Many, LinkValue } from './RichValue'
 import { Tags, Link2, Network } from 'lucide-react'
 import DatePicker from './DatePicker'
+import Select from './Select'
 import { shade } from '../shared'
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArchiveRestore,
   CalendarDays,
   ChevronDown,
   FileText,
-  Hash,
   ListChecks,
   ListFilter,
   Plus,
@@ -24,7 +24,7 @@ const kinds = {
   multi: Tags,
   url: Link2,
   relation: Network,
-  number: Hash,
+  number: null,
   text: Type,
   date: CalendarDays,
   status: ListChecks,
@@ -40,6 +40,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
   const [failed, setFailed] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const [pending, setPending] = useState(false)
+  const returnToName = useRef(false)
   const value = draft === undefined ? saved : draft
   const label = field
     ? field.label + ' · ' + item.name
@@ -77,6 +78,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
   }
   function keys(ev: KeyboardEvent<HTMLInputElement>) {
     if (ev.nativeEvent.isComposing) return
+    if (!field) returnToName.current = ev.key === 'Escape' || ev.key === 'Enter'
     if (ev.key === 'Escape') {
       ev.preventDefault()
       ev.stopPropagation()
@@ -95,6 +97,13 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
           type="button"
           className="item-link"
           id={'table-' + item.id}
+          ref={(button) => {
+            if (button && returnToName.current) {
+              returnToName.current = false
+              if (document.activeElement === document.body) button.focus()
+            }
+          }}
+          title={item.name}
           onClick={() => open(item.id)}
           data-id={item.id}
           onKeyDown={(ev) => {
@@ -160,7 +169,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
           className={'choice ' + style}
           data-shade={selected ? shade(field, selected) : undefined}
         >
-          <select
+          <Select
             aria-label={label}
             value={String(value ?? '')}
             disabled={pending}
@@ -181,7 +190,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
                   {o.archived ? t(' (בארכיון)', ' (archived)') : ''}
                 </option>
               ))}
-          </select>
+          </Select>
           <ChevronDown size={14} />
         </div>
       )
@@ -189,16 +198,18 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
     if (field?.kind === 'checkbox') {
       return (
         <div className="check-cell">
-          <input
-            type="checkbox"
-            aria-label={label}
-            checked={value === true}
-            disabled={pending}
-            ref={(el) => {
-              if (el) el.indeterminate = value === null
-            }}
-            onChange={(ev) => void commit(ev.target.checked)}
-          />
+          <label>
+            <input
+              type="checkbox"
+              aria-label={label}
+              checked={value === true}
+              disabled={pending}
+              ref={(el) => {
+                if (el) el.indeterminate = value === null
+              }}
+              onChange={(ev) => void commit(ev.target.checked)}
+            />
+          </label>
           {value !== null && (
             <button
               type="button"
@@ -223,7 +234,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
         autoFocus={!field}
         step={field?.kind === 'number' ? 'any' : undefined}
         className="cell-input"
-        dir="auto"
+        dir={field?.kind === 'number' ? 'ltr' : 'auto'}
         value={String(value ?? '')}
         placeholder="—"
         onChange={(ev) => {
@@ -278,7 +289,7 @@ function Cell({ item, field }: { item: Item; field?: Field }) {
   )
 }
 
-export default function Table() {
+export default function Table({ composing }: { composing: boolean }) {
   const { state, parent, items, fields, t, editField, add, write, busy } =
     useNest()
   const archived = state.fields.filter(
@@ -288,7 +299,17 @@ export default function Table() {
   return (
     <>
       <div className="table-scroll">
-        <table className="field-table">
+        <table
+          className="field-table"
+          onFocus={(e) => {
+            // Tabbing can leave a partially visible control behind the frozen name.
+            if (
+              e.target.matches(':focus-visible') &&
+              !e.target.closest('.calendar, td:first-child')
+            )
+              e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }}
+        >
           <thead>
             <tr>
               <th scope="col">{t('שם', 'Name')}</th>
@@ -298,13 +319,23 @@ export default function Table() {
                   <th key={field.id} scope="col" data-kind={field.kind}>
                     <button
                       type="button"
+                      title={field.label}
                       onClick={() => editField(field)}
                       aria-label={
                         t('עריכת שדה', 'Edit field') + ' ' + field.label
                       }
                     >
-                      <Icon size={15} />
+                      {Icon && <Icon size={15} />}
                       <bdi>{field.label}</bdi>
+                      {field.kind === 'number' && (
+                        <span
+                          className="numeric-hint"
+                          dir="ltr"
+                          aria-hidden="true"
+                        >
+                          123
+                        </span>
+                      )}
                       <ChevronDown size={14} />
                     </button>
                   </th>
@@ -336,32 +367,36 @@ export default function Table() {
           </tbody>
         </table>
       </div>
-      <div className="field-actions table-actions">
-        <button className="btn" onClick={() => add()}>
-          <Plus size={16} />
-          {t('הוספת פריט', 'Add item')}
-        </button>
-        {archived.length > 0 && (
-          <details>
-            <summary>
-              {t('שדות בארכיון', 'Archived fields')} ({archived.length})
-            </summary>
-            {archived.map((f) => (
-              <button
-                key={f.id}
-                className="btn"
-                disabled={busy}
-                onClick={() =>
-                  void write('/fields/' + f.id, { archived: false }, 'PATCH')
-                }
-              >
-                <ArchiveRestore size={16} />
-                {t('שחזור', 'Restore')} <bdi>{f.label}</bdi>
-              </button>
-            ))}
-          </details>
-        )}
-      </div>
+      {(!composing || archived.length > 0) && (
+        <div className="field-actions table-actions">
+          {!composing && (
+            <button className="btn" onClick={() => add()}>
+              <Plus size={16} />
+              {t('הוספת פריט', 'Add item')}
+            </button>
+          )}
+          {archived.length > 0 && (
+            <details>
+              <summary>
+                {t('שדות בארכיון', 'Archived fields')} ({archived.length})
+              </summary>
+              {archived.map((f) => (
+                <button
+                  key={f.id}
+                  className="btn"
+                  disabled={busy}
+                  onClick={() =>
+                    void write('/fields/' + f.id, { archived: false }, 'PATCH')
+                  }
+                >
+                  <ArchiveRestore size={16} />
+                  {t('שחזור', 'Restore')} <bdi>{f.label}</bdi>
+                </button>
+              ))}
+            </details>
+          )}
+        </div>
+      )}
     </>
   )
 }

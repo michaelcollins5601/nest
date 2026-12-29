@@ -1,4 +1,10 @@
-import { useState, useRef, useId, type KeyboardEvent } from 'react'
+import {
+  useState,
+  useRef,
+  useId,
+  useLayoutEffect,
+  type KeyboardEvent,
+} from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useNest } from '../shared'
 
@@ -33,6 +39,34 @@ export default function DatePicker({
   const initial = value ? new Date(value + 'T12:00:00') : today
   const [month, setMonth] = useState(() => offset(initial, 0))
   const [cursor, setCursor] = useState(iso(initial))
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) return
+    const pop = calendar.current!
+    const button = trigger.current!
+    function position() {
+      const r = button.getBoundingClientRect()
+      const x = he ? r.right - pop.offsetWidth : r.left
+      const y =
+        r.bottom + pop.offsetHeight + 14 > innerHeight
+          ? r.top - pop.offsetHeight - 6
+          : r.bottom + 6
+      pop.style.left =
+        Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, x)) + 'px'
+      pop.style.top =
+        Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, y)) + 'px'
+    }
+    position()
+    pop
+      .querySelector<HTMLButtonElement>('[tabindex="0"]')
+      ?.focus({ preventScroll: true })
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position, true)
+    return () => {
+      window.removeEventListener('resize', position)
+      window.removeEventListener('scroll', position, true)
+    }
+  }, [open, he])
   const start = month.getDay()
   const Prev = he ? ChevronRight : ChevronLeft,
     Next = he ? ChevronLeft : ChevronRight
@@ -95,32 +129,7 @@ export default function DatePicker({
         popover="auto"
         role="dialog"
         aria-label={label}
-        onToggle={(e) => {
-          const pop = e.currentTarget
-          if (!pop.matches(':popover-open')) return
-          const r = trigger.current!.getBoundingClientRect()
-          pop.style.left =
-            Math.max(
-              8,
-              Math.min(
-                innerWidth - pop.offsetWidth - 8,
-                he ? r.right - pop.offsetWidth : r.left,
-              ),
-            ) + 'px'
-          pop.style.top =
-            Math.max(
-              8,
-              Math.min(
-                innerHeight - pop.offsetHeight - 8,
-                r.bottom + pop.offsetHeight + 14 > innerHeight
-                  ? r.top - pop.offsetHeight - 6
-                  : r.bottom + 6,
-              ),
-            ) + 'px'
-          pop
-            .querySelector<HTMLButtonElement>('[tabindex="0"]')
-            ?.focus({ preventScroll: true })
-        }}
+        onToggle={(e) => setOpen(e.currentTarget.matches(':popover-open'))}
       >
         <div className="cal-head">
           <button

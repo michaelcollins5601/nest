@@ -18,11 +18,15 @@
   color: var(--muted);
   font-size: 14px;
 }
-.board-controls bdi,
-.board-controls select {
+.board-controls label > :is(bdi, select) {
   font-weight: 600;
   color: var(--ink);
-  max-width: 42vw;
+  max-width: min(50cqi, 42vw);
+}
+.board-controls label > bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .board-controls select {
   background: var(--card);
@@ -76,6 +80,8 @@
 }
 .board-stack {
   display: grid;
+  /* A single-line note must shrink with the lane, even inside nested grids. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   position: relative;
 }
@@ -104,11 +110,14 @@
   padding: 16px;
   padding-inline-end: 36px;
   width: 100%;
+  min-width: 0;
   cursor: grab;
   touch-action: manipulation;
 }
 .board-name {
-  unicode-bidi: plaintext;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   font-size: 17px;
   font-weight: 650;
   line-height: 1.4;
@@ -126,6 +135,7 @@
   color: var(--accent);
   border-radius: 6px;
   align-self: flex-start;
+  max-width: 100%;
   padding: 1px 8px;
 }
 .board-meta {
@@ -167,6 +177,10 @@
   gap: 9px;
   cursor: grabbing;
 }
+[data-density='compact'] .board-ghost {
+  padding-block: 9px;
+  gap: 5px;
+}
 .board-card.insert-before::before,
 .board-stack.insert-end::after {
   content: '';
@@ -190,6 +204,8 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   width: min(340px, 92vw);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 .lane-dialog::backdrop {
@@ -207,10 +223,18 @@
   padding: 8px;
   width: 100%;
   justify-content: flex-start;
+  text-align: start;
   border-radius: 6px;
+}
+.lane-choice bdi,
+.board-name bdi,
+.board-heading bdi {
+  text-align: match-parent;
 }
 .lane-choice:disabled {
   color: var(--accent);
+  opacity: 1;
+  background: var(--soft);
 }
 .board-order {
   border-block: 1px solid var(--line);
@@ -238,8 +262,16 @@
     min-width: 44px;
     min-height: 44px;
   }
-  .board-card .board-open {
+  .board-card .board-open,
+  .board-ghost {
     padding-inline-end: 50px;
+  }
+  .board-card .board-move {
+    top: 1px;
+    inset-inline-end: 2px;
+  }
+  .board-controls select {
+    min-height: 44px;
   }
 }
 .board-tag[data-color='1'] {
@@ -258,7 +290,7 @@
 .board-grid:has(> :nth-child(4):last-child) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-@container (width < 795px) {
+@container (width < 916px) {
   .board-grid:has(> :nth-child(4):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

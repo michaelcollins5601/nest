@@ -16,24 +16,34 @@
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
-.gallery-tools summary {
-  cursor: pointer;
-  list-style: none;
+.gallery-tools [aria-expanded='true'] {
+  background: var(--soft);
+  color: var(--accent);
 }
-.gallery-tools details > div {
+.gallery-tools > div:not([hidden]) {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 4px 18px;
 }
 .gallery-tools label {
   cursor: pointer;
+  min-height: 32px;
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.gallery-tools input,
-.gallery-progress progress {
+.gallery-tools input {
+  flex: none;
+  width: 16px;
+  height: 16px;
   accent-color: var(--accent);
+}
+@media (max-width: 599px), (pointer: coarse) {
+  .gallery-tools label,
+  .gallery-tools button,
+  .gallery-heading > button {
+    min-height: 44px;
+  }
 }
 .gallery-grid {
   display: grid;
@@ -51,6 +61,7 @@
 .gallery-card {
   display: flex;
   flex-direction: column;
+  cursor: pointer;
   gap: 12px;
   background:
     linear-gradient(125deg, var(--soft), transparent 60%),
@@ -72,10 +83,14 @@
 .gallery-heading > button:first-child span {
   display: grid;
   place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
   background: var(--soft);
   color: var(--accent);
   border-radius: 10px;
-  padding: 9px;
+  line-height: 1;
 }
 .gallery-heading > button:first-child:hover,
 .web-link,
@@ -105,19 +120,40 @@
   font-size: 14px;
 }
 .gallery-card dl > div {
-  display: grid;
-  grid-template-columns: 32% minmax(0, 1fr);
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
   align-items: baseline;
+}
+.gallery-card dt {
+  min-width: 32%;
+}
+.gallery-card dd {
+  flex: 1 1 54%;
+  min-width: 0;
 }
 .gallery-progress {
   margin-top: auto;
   font-size: 13px;
 }
 .gallery-progress progress {
+  appearance: none;
   flex: 1;
   min-width: 0;
   height: 8px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+.gallery-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+.gallery-progress progress::-webkit-progress-value {
+  background: var(--green);
+}
+.gallery-progress progress::-moz-progress-bar {
+  background: var(--green);
 }
 .many {
   flex-wrap: wrap;

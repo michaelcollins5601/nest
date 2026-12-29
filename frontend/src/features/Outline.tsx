@@ -1,4 +1,10 @@
-import { useState, useRef, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useState,
+  useRef,
+  useLayoutEffect,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react'
 import {
   ChevronDown,
   ChevronLeft,
@@ -28,6 +34,12 @@ export function Outline({ rail = false }: { rail?: boolean }) {
     )
       autoOpen.add(x)
   const [closed, collapse] = useState(new Set<string>())
+  useLayoutEffect(() => {
+    if (rail && parent)
+      document
+        .getElementById('nav-' + parent)
+        ?.scrollIntoView({ block: 'nearest' })
+  }, [rail, parent])
   function toggle(id: string, show: boolean) {
     const a = new Set(expanded),
       c = new Set(closed)
@@ -61,6 +73,10 @@ export function Outline({ rail = false }: { rail?: boolean }) {
     setName(x.name)
     setEdit(x.id)
   }
+  const rowId = (id: string) => (rail ? 'nav-' : 'row-') + id
+  function focusRow(id: string) {
+    requestAnimationFrame(() => document.getElementById(rowId(id))?.focus())
+  }
   async function save(x: Item) {
     if (saving.current) return false
     saving.current = true
@@ -82,9 +98,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
       })
     ) {
       if (p) toggle(p, true)
-      requestAnimationFrame(() =>
-        document.getElementById('row-' + x.id)?.focus(),
-      )
+      focusRow(x.id)
     }
   }
   async function keys(e: KeyboardEvent<HTMLInputElement>, x: Item) {
@@ -92,20 +106,21 @@ export function Outline({ rail = false }: { rail?: boolean }) {
     if (e.key === 'Escape') {
       e.preventDefault()
       setEdit(null)
+      focusRow(x.id)
       return
     }
     if (e.key === 'Enter') {
       e.preventDefault()
-      if (await save(x)) document.getElementById('row-' + x.id)?.focus()
+      if (await save(x)) focusRow(x.id)
       return
     }
     if (e.key !== 'Tab') return
-    e.preventDefault()
     const above = e.shiftKey
     const siblings = childrenOf(x.parent_id)
     const prev = siblings[siblings.indexOf(x) - 1]
     const host = x.parent_id ? index.get(x.parent_id) : undefined
     if ((above && !host) || (!above && !prev)) return
+    e.preventDefault()
     if (!(await save(x))) return
     if (above && host) {
       const list = childrenOf(host.parent_id)
@@ -192,6 +207,7 @@ export function Outline({ rail = false }: { rail?: boolean }) {
             )}
             {edit === x.id ? (
               <input
+                aria-label={t('שינוי שם ', 'Rename ') + x.name}
                 dir="auto"
                 placeholder=" "
                 className="input rename"
@@ -204,7 +220,8 @@ export function Outline({ rail = false }: { rail?: boolean }) {
               />
             ) : (
               <button
-                id={(rail ? 'nav-' : 'row-') + x.id}
+                id={rowId(x.id)}
+                title={rail ? x.name : undefined}
                 className="tree-name"
                 data-id={x.id}
                 onClick={() => open(x.id)}
@@ -241,10 +258,12 @@ export function Outline({ rail = false }: { rail?: boolean }) {
 }
 export type Lane = { field_id?: string; option_id?: string | null }
 export function Composer({
+  table,
   lane,
   cancel,
   actions,
 }: {
+  table: boolean
   lane: Lane
   cancel: () => void
   actions: () => void
@@ -254,12 +273,18 @@ export function Composer({
   const id = useRef<{ name: string; id: string } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const [failed, setFailed] = useState('')
+  const [showHint, setShowHint] = useState(false)
   const label = state.fields
     .find((f) => f.id === lane.field_id)
     ?.options.find((o) => o.id === lane.option_id)?.label
   async function commit() {
-    if (!draft.trim()) return
     const name = draft.trim()
+    if (!name) {
+      setDraft('')
+      setShowHint(true)
+      input.current?.focus()
+      return
+    }
     const token =
       id.current?.name === name ? id.current.id : crypto.randomUUID()
     id.current = null
@@ -286,17 +311,37 @@ export function Composer({
   return (
     <div className="capture">
       <div className="compose">
-        <Plus size={19} />
-        {label && <bdi className="tag">{label}</bdi>}
+        <button
+          type="button"
+          className="icon compose-plus"
+          aria-label={t('הוספת פריט לפי שם', 'Add item by name')}
+          onClick={commit}
+        >
+          <Plus size={19} />
+        </button>
+        {label && (
+          <bdi className="tag" id="composer-lane" title={label}>
+            {label}
+          </bdi>
+        )}
         <input
           id="composer"
           ref={input}
           dir="auto"
           autoFocus={!items.length || lane.field_id !== undefined}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={t('שם הפריט הבא', 'Next item name')}
+          onChange={(e) => {
+            setShowHint(false)
+            setDraft(e.target.value)
+          }}
+          onBlur={() => setShowHint(false)}
+          placeholder={
+            showHint
+              ? t('יש להקליד שם לפני ההוספה', 'Enter a name to add an item')
+              : t('שם הפריט הבא', 'Next item name')
+          }
           aria-label={t('שם הפריט', 'Item name')}
+          aria-describedby={label ? 'composer-lane' : undefined}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Enter') {
@@ -315,23 +360,26 @@ export function Composer({
           }}
         />
         <button
-          className="icon"
+          type="button"
+          className={table ? 'btn primary' : 'icon'}
           disabled={!draft.trim()}
-          aria-label={t('הוספה', 'Add')}
+          aria-label={table ? undefined : t('הוספה', 'Add')}
           onClick={commit}
         >
-          <CornerDownLeft size={18} />
+          {table ? t('הוספת פריט', 'Add item') : <CornerDownLeft size={18} />}
         </button>
       </div>
       {failed && failed !== draft && (
         <button
-          className="btn"
+          className="btn recover-draft"
+          title={failed}
           onClick={() => {
             setDraft(failed)
             setFailed(draft)
+            input.current?.focus()
           }}
         >
-          {t('שחזור טיוטה', 'Recover draft')} · {failed}
+          {t('שחזור טיוטה', 'Recover draft')} · <bdi>{failed}</bdi>
         </button>
       )}
     </div>

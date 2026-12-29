@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive, ArchiveRestore, Plus, X } from 'lucide-react'
 import { useNest, type Field, type Kind, type Option } from '../shared'
+import Select from './Select'
 import './fields.css'
 
 type DraftOption = Omit<Option, 'id'> & { id?: string }
@@ -34,6 +35,7 @@ export default function FieldEditor({
     select: savedChoices ?? [newOption()],
   })
   const [failed, setFailed] = useState(false)
+  const lastOption = useRef<HTMLInputElement>(null)
   const kinds: Record<Kind, string> = {
     multi: t('בחירה מרובה', 'Multi-select'),
     url: t('כתובת אינטרנט', 'URL'),
@@ -113,7 +115,7 @@ export default function FieldEditor({
         void save()
       }}
     >
-      <h2>
+      <h2 id="modal-heading">
         {field ? t('עריכת שדה', 'Edit field') : t('הוספת שדה', 'Add field')}
       </h2>
       <p>
@@ -134,7 +136,7 @@ export default function FieldEditor({
       </label>
       <label>
         {t('סוג השדה', 'Field type')}
-        <select
+        <Select
           className="input"
           value={kind}
           onChange={(ev) => {
@@ -155,7 +157,7 @@ export default function FieldEditor({
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {['status', 'date', 'checkbox'].includes(kind) && (
         <label className="role-choice">
@@ -199,9 +201,10 @@ export default function FieldEditor({
             return (
               <div key={o.id ?? i} className="option-edit">
                 <input
+                  ref={i === options.length - 1 ? lastOption : undefined}
                   className="input"
                   dir="auto"
-                  placeholder=" "
+                  placeholder={t('אפשרות', 'Option') + ' ' + (i + 1)}
                   aria-label={t('אפשרות', 'Option') + ' ' + (i + 1)}
                   value={o.label}
                   required
@@ -246,7 +249,10 @@ export default function FieldEditor({
           <button
             className="btn"
             type="button"
-            onClick={() => update([...options, newOption()])}
+            onClick={() => {
+              update([...options, newOption()])
+              requestAnimationFrame(() => lastOption.current?.focus())
+            }}
           >
             <Plus size={16} />
             {t('הוספת אפשרות', 'Add option')}

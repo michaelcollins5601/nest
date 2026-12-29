@@ -1,5 +1,6 @@
 import { ExternalLink, Link2, X } from 'lucide-react'
 import { useNest, shade, type Field, type Item } from '../shared'
+import Select from './Select'
 import './gallery.css'
 
 export function external(value: string) {
@@ -93,6 +94,7 @@ export function Many({
             {change && (
               <button
                 type="button"
+                className="remove-choice"
                 disabled={disabled}
                 aria-label={t('הסרה של ', 'Remove ') + text}
                 onClick={() =>
@@ -108,7 +110,7 @@ export function Many({
         )
       })}
       {change && remaining.length > 0 && (
-        <select
+        <Select
           disabled={disabled}
           aria-label={t('הוספה אל ', 'Add to ') + label}
           value=""
@@ -126,7 +128,7 @@ export function Many({
               {text}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {change && !choices.length && !value.length && (
         <small>{t('אין פריטים זמינים', 'No items available')}</small>

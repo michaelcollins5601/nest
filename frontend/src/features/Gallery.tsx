@@ -14,6 +14,7 @@ export default function Gallery() {
 }
 function Cards({ storageKey }: { storageKey: string }) {
   const { items, fields, t, open, editField, childrenOf, add } = useNest()
+  const [showFields, setShowFields] = useState(false)
   const [hidden, setHidden] = useState<string[]>(() => {
     try {
       const ids = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
@@ -34,29 +35,32 @@ function Cards({ storageKey }: { storageKey: string }) {
     <>
       <div className="gallery-tools">
         {!!fields.length && (
-          <details>
-            <summary className="btn">
-              <SlidersHorizontal size={15} />
-              {t('שדות מוצגים', 'Visible fields')}
-            </summary>
-            <div>
-              {fields.map((f) => (
-                <label key={f.id}>
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(f.id)}
-                    onChange={() => toggle(f.id)}
-                  />
-                  <bdi>{f.label}</bdi>
-                </label>
-              ))}
-            </div>
-          </details>
+          <button
+            className="btn"
+            aria-expanded={showFields}
+            aria-controls="gallery-fields"
+            onClick={() => setShowFields(!showFields)}
+          >
+            <SlidersHorizontal size={15} />
+            {t('שדות מוצגים', 'Visible fields')}
+          </button>
         )}
         <button className="btn" onClick={() => editField()}>
           <Plus size={15} />
           {t('הוספת שדה', 'Add field')}
         </button>
+        <div id="gallery-fields" hidden={!showFields || !fields.length}>
+          {fields.map((f) => (
+            <label key={f.id}>
+              <input
+                type="checkbox"
+                checked={!hidden.includes(f.id)}
+                onChange={() => toggle(f.id)}
+              />
+              <bdi>{f.label}</bdi>
+            </label>
+          ))}
+        </div>
       </div>
       <div className="gallery-grid">
         {items.map((item) => {
@@ -64,10 +68,32 @@ function Cards({ storageKey }: { storageKey: string }) {
           const Icon = count ? Folder : FileText
           const progress = item.progress
           return (
-            <article className="gallery-card" data-item={item.id} key={item.id}>
+            <article
+              className="gallery-card"
+              data-item={item.id}
+              key={item.id}
+              onClick={(e) => {
+                if (
+                  (e.target instanceof Element &&
+                    e.target.closest('a,button')) ||
+                  !window.getSelection()?.isCollapsed
+                )
+                  return
+                document
+                  .getElementById('card-' + item.id)
+                  ?.focus({ preventScroll: true })
+                open(item.id)
+              }}
+            >
               <div className="gallery-heading">
-                <button onClick={() => open(item.id)} data-id={item.id}>
-                  <span>{item.icon || <Icon size={18} />}</span>
+                <button
+                  id={'card-' + item.id}
+                  onClick={() => open(item.id)}
+                  data-id={item.id}
+                >
+                  <span aria-hidden="true">
+                    {item.icon || <Icon size={18} />}
+                  </span>
                   <bdi>{item.name}</bdi>
                 </button>
                 {count > 0 && <small>{count}</small>}

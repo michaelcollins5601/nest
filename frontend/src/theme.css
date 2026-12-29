@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 :root {
-  --accent: light-dark(#b7470a, #ff964f);
+  --accent: light-dark(#ad4108, #ff964f);
   --tone: light-dark(#eb8446, #c87440);
   --base: light-dark(#fff, #161616);
   --raised: light-dark(#fff, #282829);
@@ -62,7 +62,7 @@
 }
 :root[data-palette='Citrus'] {
   --tone: #fda322;
-  --accent: light-dark(#c04a00, #ffb031);
+  --accent: light-dark(#a64700, #ffb031);
 }
 :root[data-density='compact'] {
   --rh: 35px;
@@ -185,7 +185,7 @@ aside {
 .heading,
 .tabs,
 nav,
-nav span,
+.crumb,
 .trashrow,
 .warning {
   display: flex;
@@ -289,12 +289,27 @@ nav {
   min-height: 66px;
   color: var(--muted);
   font-size: 14px;
-  flex-wrap: wrap;
   padding: 8px 0;
 }
-nav span {
+.workspace-home,
+.history-actions {
+  flex: none;
+}
+.workspace-home svg {
+  display: none;
+}
+.crumb {
   gap: 4px;
   min-width: 0;
+  max-width: min(38%, 270px);
+}
+.crumb button {
+  min-width: 0;
+}
+.crumb bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 nav button {
   border-radius: 6px;
@@ -307,7 +322,6 @@ nav button {
 }
 .heading {
   padding: 30px 0 20px;
-  flex-wrap: wrap;
   gap: 12px;
 }
 h1 {
@@ -422,6 +436,14 @@ h3 {
   border-color: var(--accent);
   color: var(--accent);
 }
+.compose .compose-plus {
+  margin-inline: -6px;
+  color: inherit;
+}
+.compose .compose-plus:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--accent);
+}
 .compose input {
   flex: 1;
   min-width: 0;
@@ -430,7 +452,7 @@ h3 {
   text-align: start;
 }
 /* Empty auto-direction controls follow the UI until the first strong character. */
-:is(input, textarea)[dir='auto']:placeholder-shown:not(.icon-input) {
+:is(input, textarea)[dir='auto']:placeholder-shown {
   direction: inherit;
   text-align: start;
 }
@@ -486,6 +508,7 @@ dialog.modal {
   font-size: 14px;
   padding: 8px 4px;
   flex: 1;
+  white-space: nowrap;
 }
 .seg button[aria-pressed='true'] {
   background: var(--card);
@@ -540,9 +563,26 @@ dialog.modal {
   display: grid;
   place-items: center;
   height: 90vh;
+  padding-inline: 16px;
+  color: var(--muted);
+}
+.sheet > .warning {
+  margin-top: 36px;
 }
 .trashrow {
   margin-top: 12px;
+  align-items: baseline;
+}
+.trashrow bdi {
+  flex: 1;
+  min-width: 0;
+}
+.trashrow button {
+  flex: none;
+}
+.trashrow small {
+  max-width: 42%;
+  color: var(--muted);
 }
 .result {
   display: flex;
@@ -553,7 +593,13 @@ dialog.modal {
 .scrim {
   display: none;
 }
+html:has(dialog[open]) {
+  overflow: hidden;
+}
 @media (max-width: 899px) {
+  html:has(.scrim) {
+    overflow: hidden;
+  }
   aside {
     position: fixed;
     inset-inline-start: 0;
@@ -563,6 +609,25 @@ dialog.modal {
     position: fixed;
     inset: 0;
     z-index: 3;
+  }
+}
+@media (max-height: 480px) {
+  aside {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  aside > * {
+    flex-shrink: 0;
+  }
+  .brand {
+    height: 60px;
+  }
+  .space-name {
+    margin-block-start: 10px;
+  }
+  .navtree {
+    flex: 1 0 auto;
+    overflow: visible;
   }
 }
 @media (max-width: 599px) {
@@ -577,6 +642,17 @@ dialog.modal {
     flex: 1 1 40%;
     font-size: 22px;
   }
+  nav:has(.crumb, > svg) .workspace-home {
+    width: 40px;
+    height: 44px;
+  }
+  nav:has(.crumb, > svg) .workspace-home span,
+  .crumb + .crumb {
+    display: none;
+  }
+  nav:has(.crumb, > svg) .workspace-home svg {
+    display: block;
+  }
   .emblem {
     display: none;
   }
@@ -590,6 +666,13 @@ dialog.modal {
   }
   .sheet {
     padding: 18px;
+  }
+  .sheet .close {
+    top: 12px;
+    inset-inline-end: 10px;
+  }
+  .seg button {
+    min-height: 44px;
   }
   .icon,
   .tree-name,
@@ -613,6 +696,15 @@ dialog.modal {
 
   .arrange .btn {
     font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .seg svg {
+    display: none;
+  }
+  .backup .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -647,11 +739,40 @@ dialog.modal {
   transform: scaleX(-1);
 }
 .matches {
-  max-height: 50dvh;
+  height: clamp(86px, min(50dvh, 94dvh - 165px), 410px);
   overflow: auto;
   margin-top: 12px;
+  padding-inline: 4px;
+  margin-inline: -4px;
+  scroll-padding-block: 4px;
 }
-.result[aria-current='true'] {
+.matches [role='status'] {
+  padding: 12px;
+  color: var(--muted);
+}
+.matches .result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-weight: 550;
+}
+.matches .result bdi {
+  text-align: match-parent;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.matches .result .match-path {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.result[aria-current='true'],
+.result[aria-current='page'] {
   color: var(--accent);
   background: var(--soft);
 }
@@ -701,8 +822,8 @@ dialog.modal {
 }
 .space-name > button:first-child:is(:hover, :focus-visible),
 nav > .workspace-home:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
+  background: var(--hover);
+  color: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   .space-name > button:first-child,
@@ -711,4 +832,13 @@ nav > .workspace-home:is(:hover, :focus-visible) {
       background-color 120ms ease,
       color 120ms ease;
   }
+}
+
+/* Keep signs and decimals in reading order while aligning with the UI. */
+input[type='number'] {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+html[dir='rtl'] input[type='number'] {
+  text-align: right;
 }

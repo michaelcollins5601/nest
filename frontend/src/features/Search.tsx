@@ -5,7 +5,7 @@ type Match = { id: string; icon: string; path: string[] }
 export default function SearchPanel() {
   const { t, open } = useNest()
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Match[]>([])
+  const [results, setResults] = useState<Match[]>()
   const [error, setError] = useState(false)
   const [selected, select] = useState(0)
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function SearchPanel() {
   }, [query])
   return (
     <>
-      <h2>{t('חיפוש', 'Search')}</h2>
+      <h2 id="modal-heading">{t('חיפוש', 'Search')}</h2>
       <input
         className="input w-full"
         dir="auto"
@@ -43,10 +43,11 @@ export default function SearchPanel() {
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
-          setResults([])
+          setResults(undefined)
+          setError(false)
         }}
         onKeyDown={(e) => {
-          if (!results.length || e.nativeEvent.isComposing) return
+          if (!results?.length || e.nativeEvent.isComposing) return
           if (e.key === 'Enter') open(results[selected].id)
           if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
             e.preventDefault()
@@ -60,25 +61,33 @@ export default function SearchPanel() {
           }
         }}
       />
-      <div className="matches">
+      <div className="matches" aria-busy={!error && !results}>
         {error ? (
           <p role="alert">{t('החיפוש נכשל', 'Search failed')}</p>
+        ) : !results ? (
+          <p role="status">{t('מחפש…', 'Searching…')}</p>
         ) : results.length ? (
           results.map((hit, i) => (
             <button
               id={'match-' + i}
               key={hit.id}
               className="result"
+              title={hit.path.join(' / ')}
               aria-current={selected === i}
               onClick={() => open(hit.id)}
             >
               <bdi>
-                {hit.icon} {hit.path.join(' / ')}
+                {hit.icon} {hit.path.at(-1)}
               </bdi>
+              {hit.path.length > 1 && (
+                <bdi className="match-path">
+                  {hit.path.slice(0, -1).join(' / ')}
+                </bdi>
+              )}
             </button>
           ))
         ) : (
-          <p>{t('אין תוצאות', 'No matches')}</p>
+          <p role="status">{t('אין תוצאות', 'No matches')}</p>
         )}
       </div>
     </>

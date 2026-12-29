@@ -10,6 +10,15 @@
     min-width: 0;
     gap: 8px;
   }
+  select > button {
+    display: contents;
+  }
+  select selectedcontent {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   select::picker-icon {
     color: var(--accent);
     font-size: 12px;
@@ -76,16 +85,16 @@
 }
 [data-shade='done'],
 [data-shade='1'] {
-  --swatch: var(--green);
+  --swatch: light-dark(#0f694e, var(--green));
 }
 [data-shade='2'] {
-  --swatch: light-dark(#986006, #ffcb76);
+  --swatch: light-dark(#85570b, #ffcb76);
 }
 [data-shade='3'] {
   --swatch: light-dark(#395f9d, #99bef8);
 }
 [data-shade='todo'] {
-  --swatch: light-dark(#416497, #a6c9f8);
+  --swatch: light-dark(#3c5e8f, #a6c9f8);
 }
 .field-table .choice[data-shade] {
   color: var(--swatch, var(--accent));
@@ -181,7 +190,30 @@
   padding: 4px 10px;
   border-radius: 7px;
 }
+@media (max-height: 425px) {
+  .calendar {
+    padding: 6px 10px;
+  }
+  .cal-grid {
+    margin-block: 4px;
+    gap: 2px;
+  }
+  .cal-grid span {
+    padding-block: 0;
+  }
+  .cal-grid button {
+    aspect-ratio: auto;
+    height: clamp(26px, calc((100dvh - 156px) / 6), 38px);
+    border-radius: 8px;
+  }
+  .cal-foot {
+    padding-block-start: 3px;
+  }
+}
 [data-shade='0'],
 [data-shade='active'] {
-  --swatch: var(--accent);
+  --swatch: light-dark(
+    color-mix(in srgb, var(--accent) 94%, black),
+    var(--accent)
+  );
 }

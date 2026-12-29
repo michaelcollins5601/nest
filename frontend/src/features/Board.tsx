@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { useNest, type Field, type Item } from '../shared'
+import Select from './Select'
 import './board.css'
 
 type LaneInfo = { id: string; label: string; done: boolean; cards: Item[] }
@@ -63,7 +64,11 @@ function destination(event: DragMoveEvent): Target | null {
   return hit ? { lane: String(hit.id), before: hit.data?.before ?? null } : null
 }
 
-export default function Board() {
+export default function Board({
+  onGroupChange,
+}: {
+  onGroupChange: () => void
+}) {
   const { parent, fields, t, write, editField, busy } = useNest()
   const choices = fields.filter((f) => f.kind === 'status')
   const key = 'nest.board.' + (parent ?? 'root')
@@ -91,10 +96,12 @@ export default function Board() {
         <label>
           {t('קיבוץ לפי', 'Group by')}
           {choices.length > 1 ? (
-            <select
+            <Select
               aria-label={t('שדה סטטוס', 'Status field')}
+              title={field.label}
               value={field.id}
               onChange={(e) => {
+                onGroupChange()
                 setGroup(e.target.value)
                 localStorage.setItem(key, e.target.value)
               }}
@@ -104,9 +111,9 @@ export default function Board() {
                   {f.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
-            <bdi>{field.label}</bdi>
+            <bdi title={field.label}>{field.label}</bdi>
           )}
         </label>
         <button
@@ -154,7 +161,7 @@ function BoardGrid({ field }: { field: Field }) {
   }
   for (const item of items) laneFor(item).cards.push(item)
 
-  function move(item: Item, to: Target) {
+  async function move(item: Item, to: Target) {
     setMoving(null)
     const from = laneFor(item)
     if (
@@ -162,12 +169,18 @@ function BoardGrid({ field }: { field: Field }) {
       (from.cards[from.cards.indexOf(item) + 1]?.id ?? null) === to.before
     )
       return
-    void write('/board/drop', {
+    const saved = await write('/board/drop', {
       item_id: item.id,
       field_id: field.id,
       option_id: to.lane === unset ? null : to.lane,
       before_id: to.before,
     })
+    // A lane change remounts the card, so the original dialog trigger is gone.
+    if (moving && saved && from.id !== to.lane)
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          document.getElementById('move-' + item.id)?.focus()
+      })
   }
 
   function clear() {
@@ -336,7 +349,9 @@ function Card({
       </button>
       <button
         className="icon board-move"
+        id={'move-' + item.id}
         onClick={onMove}
+        aria-haspopup="dialog"
         aria-label={t('העברה בלוח', 'Move in board') + ' · ' + item.name}
         title={t('העברה בלוח', 'Move in board')}
       >
@@ -373,7 +388,7 @@ function CardText({ item }: { item: Item }) {
       <span className="board-name">
         {item.icon && (
           <bdi className="custom-symbol" aria-hidden="true">
-            {item.icon}{' '}
+            {item.icon}
           </bdi>
         )}
         <bdi>{item.name}</bdi>
@@ -418,8 +433,10 @@ function MoveDialog({
 }) {
   const { t, menu } = useNest()
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
   }, [])
   const index = current.cards.indexOf(item)
   return (

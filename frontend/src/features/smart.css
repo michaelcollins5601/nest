@@ -6,15 +6,15 @@
   font-weight: 550;
   font-size: 15px;
 }
-.smart-link:hover,
+.smart-link:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
 .smart-link[aria-pressed='true'],
 .smart .btn[aria-pressed='true'] {
   color: var(--accent);
   background: var(--soft);
   border-color: transparent;
-}
-.smart .heading {
-  margin-bottom: 20px;
 }
 .smart small,
 .smart p,
@@ -25,6 +25,7 @@
   font-size: 14px;
 }
 .smart-bar,
+.mapping-title,
 .smart-row,
 .smart label,
 .rules summary {
@@ -33,14 +34,25 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.smart-bar .btn {
+.smart .btn {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .smart label {
+  min-width: 0;
   max-width: 100%;
   font-size: 14px;
+  cursor: pointer;
+}
+.smart label:has(input) {
+  flex-wrap: nowrap;
+  min-height: 32px;
+}
+.smart input[type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
   cursor: pointer;
 }
 .smart select {
@@ -53,6 +65,7 @@
   font-size: 15px;
 }
 .rules summary {
+  min-height: 32px;
   cursor: pointer;
   color: var(--muted);
 }
@@ -63,13 +76,25 @@
 }
 .rules summary small {
   margin-inline-start: auto;
+  display: flex;
+  gap: 5px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.rules summary bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rules > .smart-bar {
   margin: 16px 0;
   gap: 14px;
 }
-.rules strong {
-  margin-inline-end: 12px;
+.rules form.smart-bar {
+  margin-bottom: 0;
+}
+.rules form .input {
+  flex: 1 1 180px;
+  max-width: 320px;
 }
 .mapping {
   display: grid;
@@ -79,6 +104,18 @@
   overflow: auto;
   padding: 10px 4px;
   overflow-wrap: anywhere;
+}
+.mapping-label {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.mapping-label bdi:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
 }
 .mapping label:has(:checked) {
   color: var(--accent);
@@ -112,6 +149,47 @@
 }
 .smart-row time {
   font-size: 14px;
+  white-space: nowrap;
+}
+@media (max-width: 599px) {
+  .smart > .smart-bar,
+  .rules .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .smart > .smart-bar .btn:nth-child(n + 5),
+  .filters > label:first-child,
+  .filters > label:nth-child(2):nth-last-child(3) {
+    grid-column: 1/-1;
+  }
+  .filters > label:has(select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .filters select {
+    max-width: none;
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .rules summary,
+  .smart label:has(input) {
+    min-height: 44px;
+  }
+  .rules summary small {
+    margin: 0;
+    width: 100%;
+  }
+  .rules form .input {
+    flex-basis: 100%;
+    max-width: none;
+    font-size: 16px;
+  }
+  .rules form .btn {
+    flex: 1;
+  }
 }
 @media (max-width: 440px) {
   .tabs button svg {

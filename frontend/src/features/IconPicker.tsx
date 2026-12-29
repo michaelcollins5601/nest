@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Eraser } from 'lucide-react'
 import { useNest } from '../shared'
 
@@ -46,10 +46,16 @@ export default function IconPicker({
 }) {
   const { t } = useNest()
   const [expanded, setExpanded] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const options = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (expanded) options.current?.scrollIntoView({ block: 'nearest' })
+    else if (trigger.current === document.activeElement)
+      trigger.current?.scrollIntoView({ block: 'nearest' })
+  }, [expanded])
   function choose(symbol: string) {
     change(symbol)
-    input.current?.focus()
+    trigger.current?.focus()
     setExpanded(false)
   }
   return (
@@ -62,38 +68,35 @@ export default function IconPicker({
         if (e.key === 'Escape' && expanded) {
           e.stopPropagation()
           e.preventDefault()
-          input.current?.focus()
+          trigger.current?.focus()
           setExpanded(false)
         }
       }}
     >
       <label>
         {t('אייקון', 'Icon')}
-        <input
-          ref={input}
-          dir="auto"
-          className="input icon-input"
-          maxLength={16}
-          value={value}
-          placeholder="📁"
-          onClick={() => setExpanded(true)}
-          onFocus={(e) => {
-            e.target.select()
-            setExpanded(true)
-          }}
-          onChange={(e) => {
-            change(e.target.value)
-            setExpanded(false)
-          }}
-        />
-        <ChevronDown size={13} aria-hidden />
+        <button
+          type="button"
+          ref={trigger}
+          className="input icon-trigger"
+          aria-label={t('אייקון', 'Icon')}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <bdi>{value || '📁'}</bdi>
+          <ChevronDown size={13} aria-hidden />
+        </button>
       </label>
       {expanded && (
         <div
           className="icon-options"
+          ref={options}
           role="group"
           aria-label={t('בחירת אימוג׳י', 'Choose emoji')}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            if (e.target instanceof Element && e.target.closest('button'))
+              e.preventDefault()
+          }}
         >
           {symbols.map((symbol) => (
             <button
@@ -105,6 +108,22 @@ export default function IconPicker({
               {symbol}
             </button>
           ))}
+          <input
+            aria-label={t('אייקון מותאם אישית', 'Custom icon')}
+            placeholder={t('הדבקת אימוג׳י אחר…', 'Paste another emoji…')}
+            className="input custom-icon"
+            dir="auto"
+            maxLength={16}
+            value={value}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => change(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                choose(value)
+              }
+            }}
+          />
           <button
             type="button"
             className="icon-clear"

@@ -1,0 +1,180 @@
+import { expect, test, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import type { Snapshot } from '../src/shared'
+
+const longText = 'QuarterlyReview'.repeat(10)
+
+async function table(page: Page) {
+  let state: Snapshot = await (await page.request.get('/api/state')).json()
+  async function write(path: string, data: object, method = 'POST') {
+    const response = await page.request.fetch('/api' + path, {
+      method,
+      data,
+      headers: { 'If-Match': String(state.revision) },
+    })
+    expect(response.ok()).toBeTruthy()
+    state = await response.json()
+  }
+  const owner = randomUUID(),
+    item = randomUUID()
+  await write('/items', { name: 'Field controls', id: owner })
+  await write('/items', { name: longText, parent_id: owner, id: item })
+  await write('/views/' + owner, { kind: 'table', lang: 'en' }, 'PUT')
+  await write('/fields', { kind: 'date', owner_id: owner, label: 'Due' })
+  for (const kind of ['select', 'multi']) {
+    await write('/fields', {
+      kind,
+      owner_id: owner,
+      label: kind === 'select' ? longText : 'Tags',
+      options: [{ label: longText }, { label: 'Short' }],
+    })
+    const field = state.fields.find(
+      (f) => f.owner_id === owner && f.kind === kind,
+    )!
+    const option = field.options[0].id
+    await write(
+      '/items/' + item + '/values/' + field.id,
+      { value: kind === 'select' ? option : [option] },
+      'PUT',
+    )
+  }
+  await page.goto('/items/' + owner)
+}
+
+test('Long choices, field headers, and archive actions stay inside the table on mobile', async ({
+  page,
+}) => {
+  await table(page)
+  await page.setViewportSize({ width: 320, height: 650 })
+  for (const lang of ['he', 'en']) {
+    await page.evaluate((lang) => localStorage.setItem('nest-lang', lang), lang)
+    await page.reload()
+    await expect(page.locator('table')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect
+      .soft((await page.locator('thead').boundingBox())!.height)
+      .toBeLessThan(75)
+    expect
+      .soft((await page.locator('tbody tr').boundingBox())!.height)
+      .toBeLessThan(110)
+    expect
+      .soft(
+        await page
+          .locator('.choice select')
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBeLessThanOrEqual(1)
+    expect
+      .soft((await page.locator('.many-chip button').boundingBox())!.width)
+      .toBeGreaterThanOrEqual(24)
+  }
+  await page.locator('.many-chip button').click()
+  await expect(page.locator('.many-chip')).toHaveCount(0)
+  await page.locator('th[data-kind=select] button').click()
+  await page.getByRole('button', { name: 'Archive', exact: true }).click()
+  await page.locator('.table-actions summary').click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+  await page.locator('.table-actions details button').click()
+  await expect(page.locator('.choice select')).toBeVisible()
+})
+
+test('Open date picker remains usable after a viewport resize', async ({
+  page,
+}) => {
+  await table(page)
+  const trigger = page.locator('table .date-trigger')
+  await trigger.click()
+  const calendar = page.locator('.calendar:popover-open')
+  await expect(calendar).toBeInViewport({ ratio: 1 })
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 640, height: 320 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect(calendar).toBeInViewport({ ratio: 1, timeout: 1600 })
+    await expect(calendar.locator('.cal-foot')).toBeInViewport({
+      ratio: 1,
+      timeout: 1600,
+    })
+  }
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(trigger).toContainText(/\d+\/\d+\/\d+/)
+})
+
+test('Keyboard rename returns focus to the item on cancel or save', async ({
+  page,
+}) => {
+  await table(page)
+  const item = page.locator('table .item-link')
+  for (const key of ['Escape', 'Enter']) {
+    await item.press('F2')
+    const input = page.locator('td:first-child input')
+    await input.fill('Rename')
+    await input.press(key)
+    await expect(item).toHaveText(key === 'Escape' ? longText : 'Rename')
+    await expect(item).toBeFocused({ timeout: 1800 })
+  }
+})
+
+test('Table keyboard focus is visible past the frozen column with a single outline', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await table(page)
+  await page.locator('th button').first().focus()
+  for (let i = 0; i < 8; i++) {
+    const focused = page.locator('table :focus')
+    expect
+      .soft(
+        await focused.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return el.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          )
+        }),
+      )
+      .toBe(true)
+    expect
+      .soft(
+        await focused.evaluate(
+          (el) =>
+            [el, el.closest('td,th')!].filter(
+              (node) => getComputedStyle(node).outlineStyle !== 'none',
+            ).length,
+        ),
+      )
+      .toBe(1)
+    await page.keyboard.press('Tab')
+  }
+})
+
+test('Field editor focuses an added option and checkboxes have a full touch target', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 710 })
+  await page.addInitScript(() => localStorage.setItem('nest-lang', 'en'))
+  await table(page)
+  await page.locator('th:last-child button').click()
+  await page.getByLabel('Field name').fill('Approved')
+  await page.getByLabel('Field type').selectOption('select')
+  await page.getByRole('button', { name: 'Add option' }).click()
+  await expect.soft(page.getByLabel('Option 2')).toBeFocused({ timeout: 1200 })
+  await page.getByLabel('Field type').selectOption('checkbox')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const box = page.locator('table input[type=checkbox]')
+  const width = await box.evaluate(
+    (el) =>
+      ((el as HTMLInputElement).labels?.[0] ?? el).getBoundingClientRect()
+        .width,
+  )
+  expect(width).toBeGreaterThanOrEqual(44)
+  await box.check()
+  await page.locator('.check-cell button').click()
+  await expect(box).toHaveJSProperty('indeterminate', true)
+})

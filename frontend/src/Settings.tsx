@@ -62,7 +62,7 @@ export function Settings({
   const { t } = useNest()
   return (
     <div className="settings">
-      <h2>{t('הגדרות', 'Settings')}</h2>
+      <h2 id="modal-heading">{t('הגדרות', 'Settings')}</h2>
       <h3>{t('פלטת צבעים', 'Palette')}</h3>
       <div className="swatches">
         {palettes.map(([name, color, bg]) => (

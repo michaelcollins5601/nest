@@ -14,6 +14,7 @@ import {
   Redo2,
   ChevronLeft,
   ChevronRight,
+  Ellipsis,
   Folder,
   Layers,
   LayoutGrid,
@@ -23,6 +24,7 @@ import {
   Plus,
   Settings as Gear,
   PanelRight,
+  PanelLeft,
   Trash2,
   X,
   Search,
@@ -45,6 +47,7 @@ import Table from './features/Table'
 import Gallery from './features/Gallery'
 import SmartView from './features/SmartView'
 type Popup =
+  | 'path'
   | 'settings'
   | 'trash'
   | 'search'
@@ -81,6 +84,7 @@ function Modal({
   return (
     <dialog
       className="modal"
+      aria-labelledby="modal-heading"
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -106,10 +110,24 @@ export default function App() {
     he = prefs.lang === 'he',
     t = (a: string, b: string) => (he ? a : b)
   const [route, navigate] = useState<ID>(locationID)
-  const [rail, setRail] = useState(() => !compact())
+  const [rail, setRail] = useState<'fixed' | 'drawer' | null>(() =>
+    compact() ? null : 'fixed',
+  )
+  const railOpener = useRef<HTMLButtonElement>(null)
+  const railCloser = useRef<HTMLButtonElement>(null)
+  function hideRail() {
+    setRail(null)
+    requestAnimationFrame(() =>
+      railOpener.current?.focus({ preventScroll: true }),
+    )
+  }
+  useLayoutEffect(() => {
+    if (rail === 'drawer') railCloser.current?.focus({ preventScroll: true })
+  }, [rail])
   const [popup, show] = useState<Popup | null>(null)
 
   const [lane, setLane] = useState<Lane | null>(null)
+  const pendingView = useRef<{ parent: ID; kind: View } | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const close = () => show(null)
   const home = t('המרחב שלי', 'My workspace')
@@ -145,6 +163,7 @@ export default function App() {
   useEffect(() => {
     function back() {
       navigate(locationID())
+      if (compact()) setRail(null)
       setDismissed(false)
       show(null)
       setLane(null)
@@ -162,14 +181,21 @@ export default function App() {
         (e.metaKey || e.ctrlKey)
       ) {
         e.preventDefault()
-
         show('search')
       }
-      if (e.key === 'Escape' && compact()) setRail(false)
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        compact() &&
+        railCloser.current &&
+        !document.querySelector('dialog[open], :popover-open')
+      )
+        hideRail()
     }
     const media = matchMedia('(max-width:899px)')
-    const resize = () => setRail(!compact())
+    const resize = () => setRail(compact() ? null : 'fixed')
     media.addEventListener('change', resize)
+    resize()
     window.addEventListener('popstate', back)
     window.addEventListener('keydown', keys)
     return () => {
@@ -207,7 +233,7 @@ export default function App() {
   }, [popup, busy, state, write])
   function open(id: ID) {
     close()
-    if (compact()) setRail(false)
+    if (compact()) setRail(null)
     if (id === route) return
     history.replaceState(
       { focus: document.activeElement?.id, top: scrollY },
@@ -239,15 +265,20 @@ export default function App() {
   async function switchView(kind: View) {
     close()
     setDismissed(false)
-    if (
-      view !== kind &&
-      (await write(
-        '/views/' + (parent ?? 'root'),
-        { kind, lang: prefs.lang },
-        'PUT',
-      ))
+    // A second click can arrive before the server reflects the first one.
+    const pending = pendingView.current
+    if ((pending?.parent === parent ? pending.kind : view) === kind) return
+    const request = { parent, kind }
+    pendingView.current = request
+    const saved = await write(
+      '/views/' + (parent ?? 'root'),
+      { kind, lang: prefs.lang },
+      'PUT',
     )
-      setLane(null)
+    if (pendingView.current === request) {
+      pendingView.current = null
+      if (saved) setLane((current) => (current === lane ? null : current))
+    }
   }
   const warning = error && (
     <div className="warning" role="alert">
@@ -276,22 +307,22 @@ export default function App() {
       >
         <RotateCcw size={17} />
       </button>
-      <button
-        className="icon"
-        aria-label={t('סגירה', 'Dismiss')}
-        onClick={() => setError('')}
-      >
-        <X size={16} />
-      </button>
+      {state && (
+        <button
+          className="icon"
+          aria-label={t('סגירה', 'Dismiss')}
+          onClick={() => setError('')}
+        >
+          <X size={16} />
+        </button>
+      )}
     </div>
   )
   if (!state)
     return (
       <div className="loading">
         {warning || (
-          <button className="btn" onClick={refresh}>
-            {t('טעינה מחדש', 'Reload')}
-          </button>
+          <p role="status">{t('טוען את המרחב…', 'Loading workspace…')}</p>
         )}
       </div>
     )
@@ -315,6 +346,7 @@ export default function App() {
   }
   const trash = state.items.filter((x) => x.trashed_at)
   const Next = he ? ChevronLeft : ChevronRight
+  const SidebarIcon = he ? PanelRight : PanelLeft
   const tabs = (
     [
       ['list', List, t('רשימה', 'List')],
@@ -333,9 +365,21 @@ export default function App() {
       {label}
     </button>
   ))
+  // Editing lanes or undoing a view change can invalidate an open draft's destination.
+  const activeLane =
+    view === 'board' &&
+    lane?.field_id &&
+    fields.some(
+      (f) =>
+        f.id === lane.field_id &&
+        f.kind === 'status' &&
+        (lane.option_id == null ||
+          f.options.some((o) => o.id === lane.option_id && !o.archived)),
+    )
   const composer = (
     <Composer
-      lane={lane ?? {}}
+      table={view === 'table'}
+      lane={activeLane ? lane : {}}
       cancel={() => {
         setLane(null)
         setDismissed(true)
@@ -374,8 +418,9 @@ export default function App() {
           <>
             <button
               className="scrim"
+              tabIndex={-1}
               aria-label={t('סגירת תפריט', 'Close sidebar')}
-              onClick={() => setRail(false)}
+              onClick={hideRail}
             />
             <aside>
               <div className="brand">
@@ -387,10 +432,11 @@ export default function App() {
                 </button>
                 <button
                   className="icon"
+                  ref={railCloser}
                   aria-label={t('הסתרת סרגל', 'Hide sidebar')}
-                  onClick={() => setRail(false)}
+                  onClick={hideRail}
                 >
-                  <PanelRight size={18} />
+                  <SidebarIcon size={18} />
                 </button>
               </div>
               <button
@@ -444,19 +490,26 @@ export default function App() {
             </aside>
           </>
         )}
-        <main>
-          <nav>
+        <main inert={rail === 'drawer'}>
+          <nav aria-label={t('נתיב ניווט', 'Breadcrumbs')}>
             {!rail && (
               <button
                 aria-label={t('הצגת סרגל', 'Show sidebar')}
+                ref={railOpener}
                 className="icon"
-                onClick={() => setRail(true)}
+                onClick={() => setRail(compact() ? 'drawer' : 'fixed')}
               >
-                <PanelRight size={19} />
+                <SidebarIcon size={19} />
               </button>
             )}
-            <button className="workspace-home" onClick={() => open(null)}>
-              {home}
+            <button
+              className="workspace-home"
+              aria-label={home}
+              title={home}
+              onClick={() => open(null)}
+            >
+              <LayoutGrid size={17} />
+              <span>{home}</span>
             </button>
             {smartKey && (
               <>
@@ -464,10 +517,24 @@ export default function App() {
                 {t('תצוגות חכמות', 'Smart views')}
               </>
             )}
-            {trail.map((x) => (
-              <span key={x.id}>
+            {trail.length > 2 && (
+              <button
+                className="icon"
+                aria-label={t('הצגת נתיב מלא', 'Show full path')}
+                title={t('הצגת נתיב מלא', 'Show full path')}
+                onClick={() => show('path')}
+              >
+                <Ellipsis size={18} />
+              </button>
+            )}
+            {trail.slice(-2).map((x) => (
+              <span className="crumb" key={x.id}>
                 <Next size={14} />
-                <button onClick={() => open(x.id)}>
+                <button
+                  title={x.name}
+                  aria-current={x === current ? 'page' : undefined}
+                  onClick={() => open(x.id)}
+                >
                   <bdi>{x.name}</bdi>
                 </button>
               </span>
@@ -498,7 +565,6 @@ export default function App() {
             <SmartView key={smartKey} viewKey={smartKey} />
           ) : (
             <>
-              {' '}
               <div className="heading">
                 <span className="emblem">
                   {current?.icon || (current ? <Folder /> : <Layers />)}
@@ -530,11 +596,11 @@ export default function App() {
                 {view === 'list' ? (
                   <Outline />
                 ) : view === 'table' ? (
-                  <Table />
+                  <Table composing={!!lane} />
                 ) : view === 'gallery' ? (
                   <Gallery />
                 ) : (
-                  <Board />
+                  <Board onGroupChange={() => setLane((lane) => lane && {})} />
                 )}
                 {(view === 'list' ||
                   ((view === 'table' || view === 'gallery') && lane)) &&
@@ -548,17 +614,32 @@ export default function App() {
                   ))}
               </div>
             </>
-          )}{' '}
+          )}
         </main>
       </div>
       {popup && (
         <Modal close={close}>
           {warning}
-          {popup === 'settings' ? (
+          {popup === 'path' ? (
+            <>
+              <h2 id="modal-heading">{t('נתיב מלא', 'Full path')}</h2>
+              {trail.map((x) => (
+                <button
+                  key={x.id}
+                  className="result"
+                  aria-current={x === current ? 'page' : undefined}
+                  onClick={() => open(x.id)}
+                >
+                  <Folder size={17} />
+                  <bdi>{x.name}</bdi>
+                </button>
+              ))}
+            </>
+          ) : popup === 'settings' ? (
             <Settings prefs={prefs} />
           ) : popup === 'actions' ? (
             <>
-              <h2>{t('פעולות', 'Actions')}</h2>
+              <h2 id="modal-heading">{t('פעולות', 'Actions')}</h2>
               <div className="tabs">{tabs}</div>
               <button className="btn" onClick={() => editField()}>
                 <Plus size={16} />
@@ -569,7 +650,7 @@ export default function App() {
             <SearchPanel />
           ) : popup === 'trash' ? (
             <>
-              <h2>{t('סל מחזור', 'Trash')}</h2>
+              <h2 id="modal-heading">{t('סל מחזור', 'Trash')}</h2>
               {!trash.length && <p>{t('סל המחזור ריק', 'Trash is empty')}</p>}
               {trash.map((x) => (
                 <div className="trashrow" key={x.id}>

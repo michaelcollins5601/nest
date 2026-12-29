@@ -230,3 +230,48 @@ test('Hebrew course, table scope, real tree drag and nested board', async ({
   await expect(page.locator('table')).not.toContainText('נקודות')
   await expect(page.locator('table select option:checked')).toHaveText('בתהליך')
 })
+
+test('Composer plus prompts for a name and saves one item in the current table', async ({
+  page,
+}) => {
+  await view(page, 'list')
+  await add(page, 'Quick add collection')
+  await page
+    .locator('main .tree-name')
+    .filter({ hasText: 'Quick add collection' })
+    .click()
+  await view(page, 'table')
+  await page.locator('.table-actions .btn').first().click()
+  const input = page.locator('#composer')
+  const plus = page.getByRole('button', { name: 'Add item by name' })
+  await input.fill('   ')
+  await plus.click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveAttribute(
+    'placeholder',
+    'Enter a name to add an item',
+  )
+  await expect(page.locator('tbody tr')).toHaveCount(0)
+  await input.fill('  New lecture  ')
+  await plus.click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('tbody .item-link')).toHaveText('New lecture')
+  await page.getByTestId('new').click()
+  await input.fill('תרגיל שני')
+  await page.getByRole('button', { name: 'Add item', exact: true }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await input.fill('Third lecture')
+  await input.press('Enter')
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+  await input.press('Escape')
+  await expect(page.locator('.table-actions .btn').first()).toBeVisible()
+  await page.reload()
+  await expect(page.locator('tbody .item-link')).toHaveText([
+    'New lecture',
+    'תרגיל שני',
+    'Third lecture',
+  ])
+})

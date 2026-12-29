@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Select from './Select'
 import {
   CalendarDays,
   CalendarCheck,
@@ -207,7 +208,9 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
         <span className="emblem">
           <ListFilter />
         </span>
-        <h1>{saved?.name ?? labels[rule.preset]}</h1>
+        <h1>
+          <bdi>{saved?.name ?? labels[rule.preset]}</bdi>
+        </h1>
         <small aria-live="polite">{results?.length}</small>
       </div>
       <div className="smart-bar">
@@ -233,7 +236,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             onClick={() => open('smart:' + v.id)}
           >
             <Bookmark size={16} />
-            {v.name}
+            <bdi>{v.name}</bdi>
           </button>
         ))}
       </div>
@@ -246,41 +249,47 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
           <SlidersHorizontal size={16} />
           {t('סינון ושמירת תצוגה', 'Filters and save view')}
           <small>
-            {path(rule.scope)} · {mapped}{' '}
+            <bdi title={path(rule.scope)}>{path(rule.scope)}</bdi> · {mapped}{' '}
             {date ? t('שדות תאריך', 'date fields') : t('אפשרויות', 'options')}
           </small>
         </summary>
-        <div className="smart-bar">
+        <div className="smart-bar filters">
           <label>
             {t('בתוך', 'Scope')}
-            <select
+            <Select
               className="input"
+              title={path(rule.scope)}
               value={rule.scope ?? ''}
               onChange={(e) => patch({ scope: e.target.value || null })}
             >
               <option value="">{path(null)}</option>
+              {rule.scope && !paths.has(rule.scope) && (
+                <option value={rule.scope} disabled>
+                  {path(rule.scope)}
+                </option>
+              )}
               {Array.from(paths, ([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             {t('מיון', 'Sort')}
-            <select
+            <Select
               className="input"
               value={rule.sort}
               onChange={(e) => patch({ sort: e.target.value as Rule['sort'] })}
             >
               <option value="date">{t('תאריך', 'Date')}</option>
               <option value="name">{t('שם', 'Name')}</option>
-            </select>
+            </Select>
           </label>
           {rule.preset === 'week' && (
             <label>
               {t('תחילת שבוע', 'Week starts')}
-              <select
+              <Select
                 className="input"
                 value={rule.week_start}
                 onChange={(e) => patch({ week_start: Number(e.target.value) })}
@@ -292,7 +301,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
                     })}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <label>
@@ -314,20 +323,22 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
             {t('הסתרת פריטים שהושלמו', 'Hide completed')}
           </label>
         </div>
-        <strong>
-          {date
-            ? t('שדות תאריך', 'Date fields')
-            : t('אפשרויות לסינון', 'Match any option')}
-        </strong>
-        {date && (
-          <button
-            className="btn"
-            aria-pressed={auto}
-            onClick={() => patch({ field_ids: [], auto_due: true })}
-          >
-            {t('אוטומטי לפי תאריך יעד', 'Automatic due dates')}
-          </button>
-        )}
+        <div className="mapping-title">
+          <strong>
+            {date
+              ? t('שדות תאריך', 'Date fields')
+              : t('אפשרויות לסינון', 'Match any option')}
+          </strong>
+          {date && (
+            <button
+              className="btn"
+              aria-pressed={auto}
+              onClick={() => patch({ field_ids: [], auto_due: true })}
+            >
+              {t('אוטומטי לפי תאריך יעד', 'Automatic due dates')}
+            </button>
+          )}
+        </div>
         <div className="mapping">
           {!fields.length && (
             <p>
@@ -351,12 +362,12 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
                     checked={ids.includes(f.id)}
                     onChange={() => toggle(f.id)}
                   />
-                  {path(f.owner_id)} · {f.label}
+                  <FieldLabel source={path(f.owner_id)} label={f.label} />
                 </label>
               ) : (
                 <>
                   <small>
-                    {path(f.owner_id)} · {f.label}
+                    <FieldLabel source={path(f.owner_id)} label={f.label} />
                   </small>
                   <div className="smart-bar">
                     {f.options
@@ -368,7 +379,7 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
                             checked={rule.option_ids.includes(o.id)}
                             onChange={() => toggle(o.id)}
                           />
-                          {o.label}
+                          <bdi>{o.label}</bdi>
                         </label>
                       ))}
                   </div>
@@ -458,5 +469,13 @@ function Perspective({ saved, preset }: { saved?: Smart; preset: Preset }) {
         </section>
       ))}
     </section>
+  )
+}
+
+function FieldLabel({ source, label }: { source: string; label: string }) {
+  return (
+    <span className="mapping-label" title={source + ' · ' + label}>
+      <bdi>{source}</bdi> · <bdi>{label}</bdi>
+    </span>
   )
 }

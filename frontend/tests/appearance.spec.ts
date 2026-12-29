@@ -131,8 +131,17 @@ test('Workspace links highlight without shifting in both directions', async ({
       await page.mouse.move(5, 5)
       await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       const box = await link.boundingBox()
+      const reference = page.locator('aside .foot button').first()
+      await reference.hover()
+      const neutral = await reference.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+      )
       await link.hover()
-      await expect(link).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(link).toHaveCSS('background-color', neutral)
+      await expect(link).toHaveCSS(
+        'color',
+        await page.locator('body').evaluate((el) => getComputedStyle(el).color),
+      )
       expect(await link.boundingBox()).toEqual(box)
       await link.click()
       await expect(page).toHaveURL(/\/$/)
@@ -173,4 +182,63 @@ test('Empty Hebrew controls start on the right and switch with typed content', a
     'direction',
     'rtl',
   )
+})
+
+test('Numeric values follow the interface alignment without reversing signed decimals', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const line = page.locator('#composer')
+  await line.fill('מספרים')
+  await line.press('Enter')
+  await page.locator('main .tree-name').filter({ hasText: 'מספרים' }).click()
+  await line.fill('קורס')
+  await line.press('Enter')
+  await page.locator('[data-view=table]').click()
+  await page.getByRole('button', { name: 'הוספת שדה', exact: true }).click()
+  await page.getByLabel('שם השדה').fill('ציון')
+  await page.getByLabel('סוג השדה').selectOption('number')
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click()
+  const cell = page.locator('tbody input[type=number]')
+  await expect(page.locator('th .numeric-hint')).toHaveText('123')
+  await expect(cell).toHaveCSS('text-align', 'right')
+  await cell.fill('-9.25')
+  await expect(cell).toHaveCSS('text-align', 'right')
+  await expect(cell).toHaveCSS('direction', 'ltr')
+  await cell.press('Tab')
+  await expect(cell).toBeEditable()
+  await page.locator('.item-link').click({ button: 'right' })
+  const editor = page.locator('dialog input[type=number]')
+  await expect(editor).toHaveValue('-9.25')
+  await expect(editor).toHaveCSS('text-align', 'right')
+  await page.evaluate(() => localStorage.setItem('nest-lang', 'en'))
+  await page.reload()
+  await expect(cell).toHaveValue('-9.25')
+  await expect(cell).toHaveCSS('text-align', 'left')
+})
+
+test('Add field focus follows the outer table corner in both directions', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.locator('#composer').fill('Table corners')
+  await page.locator('#composer').press('Enter')
+  await page
+    .locator('main .tree-name')
+    .filter({ hasText: 'Table corners' })
+    .click()
+  await page.locator('[data-view=table]').click()
+  const cell = page.locator('th:last-child')
+  for (const lang of ['he', 'en']) {
+    await page.evaluate((lang) => localStorage.setItem('nest-lang', lang), lang)
+    await page.reload()
+    await cell.locator('button').click()
+    await page.keyboard.press('Escape')
+    await expect(cell.locator('button')).toBeFocused()
+    await expect(cell).toHaveCSS('outline-style', 'solid')
+    await expect(cell).toHaveCSS(
+      lang === 'he' ? 'border-top-left-radius' : 'border-top-right-radius',
+      '11px',
+    )
+  }
 })
