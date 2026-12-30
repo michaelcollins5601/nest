@@ -177,7 +177,7 @@
   width: 100%;
   height: auto;
 }
-.image-corner {
+.file-handle {
   position: absolute;
   width: 21px;
   height: 21px;
@@ -188,7 +188,7 @@
   user-select: none;
   opacity: 0;
 }
-.image-corner::before {
+.file-handle::before {
   content: '';
   width: 11px;
   height: 11px;
@@ -197,22 +197,22 @@
   border-radius: 3px;
   box-shadow: 0 1px 4px #0007;
 }
-.image-corner[data-corner^='n'] {
+.file-handle[data-corner^='n'] {
   top: 0;
 }
-.image-corner[data-corner^='s'] {
+.file-handle[data-corner^='s'] {
   bottom: 0;
 }
-.image-corner[data-corner$='w'] {
+.file-handle[data-corner$='w'] {
   left: 0;
 }
-.image-corner[data-corner$='e'] {
+.file-handle[data-corner$='e'] {
   right: 0;
 }
-.image-corner:is([data-corner='ne'], [data-corner='sw']) {
+.file-handle:is([data-corner='ne'], [data-corner='sw']) {
   cursor: nesw-resize;
 }
-.image-frame:is(:hover, :focus-within, .is-dragging) .image-corner {
+.image-frame:is(:hover, :focus-within, .is-dragging) .file-handle {
   opacity: 1;
 }
 .image-size {
@@ -229,7 +229,7 @@
   pointer-events: none;
 }
 @media (pointer: coarse) {
-  .image-corner {
+  .file-handle {
     opacity: 1;
     width: 26px;
     height: 26px;
@@ -377,4 +377,41 @@ body:has(.order-preview) .file-pdf {
   .heading:has(.attach) {
     gap: 3px;
   }
+}
+.file-card,
+.pdf-frame {
+  position: relative;
+}
+.pdf-card-handles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.file-handle {
+  z-index: 1;
+  pointer-events: auto;
+}
+.file-card:is(:hover, :focus-within, .is-dragging) > .file-handle,
+.file-card:is(:hover, :focus-within, .is-dragging)
+  :is(.pdf-frame, .pdf-card-handles)
+  .file-handle {
+  opacity: 1;
+}
+.file-handle:is([data-corner='e'], [data-corner='w']) {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 32px;
+  cursor: ew-resize;
+}
+.file-handle:is([data-corner='e'], [data-corner='w'])::before {
+  height: 24px;
+  width: 7px;
+  border-radius: 6px;
+}
+.pdf-frame .file-pdf {
+  display: block;
+}
+body:has(.file-card.is-dragging) .file-pdf {
+  pointer-events: none;
 }

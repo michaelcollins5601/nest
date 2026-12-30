@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useNest, type Attachment } from '../shared'
 import type { useReorder } from './reorder'
-import ImageCorners from './ImageCorners'
+import ResizeHandles, { type FileSize } from './ResizeHandles'
 
 function size(bytes: number) {
   if (bytes < 1024) return bytes + ' B'
@@ -49,7 +49,11 @@ export default function FileTile({
   const menu = useRef<HTMLDivElement>(null)
   const [editing, setEditing] = useState(false)
   const [width, setWidth] = useState<number>()
-  const [dragWidth, setDragWidth] = useState<number>()
+  const [drag, setDrag] = useState<FileSize>()
+  const dragWidth = drag && 'width' in drag ? drag.width : undefined
+  const cardWidth =
+    drag && 'card_width' in drag ? drag.card_width : file.card_width
+  const height = drag && 'height' in drag ? drag.height : file.height
   const pendingResize = useRef(0)
   const id = useId()
   const url = '/api' + path
@@ -120,15 +124,32 @@ export default function FileTile({
       void update({ width }).then(() => setWidth(undefined))
     else setWidth(undefined)
   }
-  function commitCorners(next: number) {
+  function commitResize(next: FileSize) {
     const request = ++pendingResize.current
-    if (next === file.width && file.display === 'preview') {
-      setDragWidth(undefined)
+    const changes =
+      'card_width' in next ? next : { ...next, display: 'preview' as const }
+    if (
+      Object.entries(changes).every(
+        ([key, value]) => file[key as keyof Attachment] === value,
+      )
+    ) {
+      setDrag(undefined)
       return
     }
-    void update({ display: 'preview', width: next }).then(() => {
-      if (request === pendingResize.current) setDragWidth(undefined)
+    void update(changes).then(() => {
+      if (request === pendingResize.current) setDrag(undefined)
     })
+  }
+  function handles(kind: 'card' | 'pdf' | 'image') {
+    return (
+      <ResizeHandles
+        kind={kind}
+        thumbnail={kind === 'image' && file.display === 'card'}
+        centered={file.align === 'center'}
+        preview={setDrag}
+        commit={commitResize}
+      />
+    )
   }
   const details = (
     <>
@@ -149,10 +170,17 @@ export default function FileTile({
     <article
       className={'file-slot' + (expanded ? ' expanded' : '')}
       data-align={file.align}
+      style={
+        !expanded && cardWidth ? { flex: '0 1 ' + cardWidth + 'px' } : undefined
+      }
       {...order(file.id, file.name)}
     >
       <div
-        className={'file-card' + (image ? ' image-card' : '')}
+        className={
+          'file-card' +
+          (image ? ' image-card' : '') +
+          (drag ? ' is-dragging' : '')
+        }
         style={
           expanded
             ? { width: (dragWidth ?? width ?? file.width) + '%' }
@@ -173,12 +201,7 @@ export default function FileTile({
                 alt={file.name}
               />
             </button>
-            <ImageCorners
-              thumbnail={file.display === 'card'}
-              centered={file.align === 'center'}
-              preview={setDragWidth}
-              commit={commitCorners}
-            />
+            {handles('image')}
             {dragWidth !== undefined && (
               <span className="image-size" dir="ltr">
                 {dragWidth}%
@@ -186,14 +209,26 @@ export default function FileTile({
             )}
           </div>
         )}
-        {expanded && pdf && (
-          <iframe
-            className="file-pdf"
-            src={url}
-            title={file.name}
-            loading="lazy"
-          />
+        {pdf && (
+          <div className={expanded ? 'pdf-frame' : 'pdf-card-handles'}>
+            {expanded && (
+              <iframe
+                className="file-pdf"
+                src={url}
+                title={file.name}
+                loading="lazy"
+                style={{ height: height ?? undefined }}
+              />
+            )}
+            {handles('pdf')}
+            {dragWidth !== undefined && (
+              <span className="image-size" dir="ltr">
+                {dragWidth}% × {height}px
+              </span>
+            )}
+          </div>
         )}
+        {!expanded && handles('card')}
         <div className="file-info">
           <button
             className="file-open"

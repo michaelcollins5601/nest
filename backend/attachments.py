@@ -26,7 +26,12 @@ class Upload(items.Payload):
     files: Annotated[list[File], Field(min_length=1)]
 
 
-class Changes(items.Payload):
+class Dimensions(items.Payload):
+    height: Annotated[int, Field(ge=160, le=2000)] | None = None
+    card_width: Annotated[int, Field(ge=190, le=4096)] | None = None
+
+
+class Changes(Dimensions):
     shift: Literal["above", "below"] | None = None
     text: str | None = None
     display: Display | None = None
@@ -35,7 +40,7 @@ class Changes(items.Payload):
     position: Annotated[int, Field(ge=0)] | None = None
 
 
-class SavedFile(File):
+class SavedFile(File, Dimensions):
     id: Annotated[str, Field(pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")]
     mime: str
     size: int
@@ -62,6 +67,8 @@ def insert(conn, uid, position, file):
         raise ValueError("Invalid file")
     mime = media_type(data)
     if isinstance(file, SavedFile):
+        if file.height is not None and mime != "application/pdf":
+            raise ValueError("Invalid preview height")
         if file.mime != mime or file.size != len(data) or (mime == BINARY and file.display != "card"):
             raise ValueError("Invalid attachment metadata")
         fid, display, width, align, text = file.id, file.display, file.width, file.align, file.text
@@ -72,6 +79,9 @@ def insert(conn, uid, position, file):
         (id,item_id,position,name,mime,size,display,width,align,text)
         VALUES(?,?,?,?,?,?,?,?,?,?)""",
         (fid, uid, position, file.name, mime, len(data), display, width, align, text))
+    if isinstance(file, SavedFile):
+        conn.execute("UPDATE attachments SET height=?,card_width=? WHERE id=?",
+                     (file.height, file.card_width, fid))
     return len(data)
 
 
@@ -128,11 +138,14 @@ def edit(conn, uid, fid, changes):
         conn.execute("DELETE FROM attachments WHERE id=?", (fid,))
         conn.execute("UPDATE attachments SET position=position-1 WHERE item_id=? AND position>?", (uid, index))
         return
+    if changes.height is not None and row["mime"] != "application/pdf":
+        raise HTTPException(422, "Only PDF previews support independent height")
     if changes.display == "preview" and row["mime"] == BINARY:
         raise HTTPException(422, "No preview available")
-    conn.execute("""UPDATE attachments SET display=coalesce(?,display), width=coalesce(?,width),
+    conn.execute("""UPDATE attachments SET height=coalesce(?,height), card_width=coalesce(?,card_width),
+                    display=coalesce(?,display), width=coalesce(?,width),
                     align=coalesce(?,align), text=coalesce(?,text) WHERE id=?""",
-                 (changes.display, changes.width, changes.align, changes.text, fid))
+                 (changes.height, changes.card_width, changes.display, changes.width, changes.align, changes.text, fid))
     if changes.position is not None:
         if changes.position >= len(rows) or changes.text is not None:
             raise HTTPException(422, "Invalid attachment move")

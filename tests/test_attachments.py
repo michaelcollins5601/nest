@@ -111,3 +111,44 @@ class Attachments(Workspace):
             self.assertEqual(conn.execute('SELECT count(*) FROM file_data').fetchone()[0], 2)
             self.assertFalse(conn.execute('SELECT 1 FROM history WHERE delta LIKE ?',
                                          ('%'+self.files[0]['data']+'%',)).fetchone())
+
+    def test_file_dimensions(self):
+        path = self.path + '/' + self.b['id']
+        self.write(path, method='PATCH', height=1, status=422)
+        self.write(path, method='PATCH', card_width=-2, status=422)
+        self.write(self.path + '/' + self.a['id'], method='PATCH', height=300, status=422)
+        self.write(path, method='PATCH', height=720, width=85, display='preview', card_width=354)
+        self.write('/undo')
+        self.assertEqual(self.item(self.uid)['attachments'][1], self.b)
+        self.write('/redo')
+        saved = self.client.get('/api/export').json()
+        self.write('/import', data=saved, confirm=True)
+        self.assertEqual(self.item(self.uid)['attachments'][1],
+                         dict(self.b, height=720, width=85, display='preview', card_width=354))
+        for f in saved['items'][0]['attachments']:
+            del f['height'], f['card_width']
+        self.write('/import', data=saved, confirm=True)
+        self.assertIsNone(self.item(self.uid)['attachments'][1]['height'])
+
+    def test_v8_attachment_history_survives_upgrade(self):
+        import json
+
+        self.db = self.db.with_name('v8.db')
+        migrations = sorted(Path(db.__file__).with_name('migrations').glob('*.sql'))
+        with closing(db.connect(self.db)) as conn:
+            for script in migrations[:8]:
+                conn.executescript(script.read_text())
+            conn.execute('PRAGMA user_version=8')
+            conn.execute("INSERT INTO items(id,name,position) VALUES(?, 'Legacy', 0)", (self.uid,))
+            conn.execute('INSERT INTO file_data VALUES(?,?)', (self.b['id'], b'%PDF-1.6'))
+            conn.execute("""INSERT INTO attachments VALUES(?,?,0,'guide.pdf','application/pdf',
+                            8,'preview',60,'start','')""", (self.b['id'], self.uid))
+            row = dict(conn.execute('SELECT * FROM attachments').fetchone())
+            delta = {'attachments': [[dict(row, width=40), row]]}
+            conn.execute('INSERT INTO history(delta) VALUES (?)', (json.dumps(delta),))
+        self.restart()
+        self.write('/undo')
+        self.assertEqual(self.item(self.uid)['attachments'][0]['width'], 40)
+        self.write('/redo')
+        self.assertEqual(self.item(self.uid)['attachments'][0]['width'], 60)
+        self.assertIsNone(self.item(self.uid)['attachments'][0]['height'])

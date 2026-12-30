@@ -84,6 +84,11 @@ def step(conn, redo: bool):
         # Get identifiers only from the live schema. Updating rows in place
         # retains the field ordering supplied by SQLite's rowid.
         columns = [col[1] for col in conn.execute(f"PRAGMA table_info({table})")]
+        if table == "attachments":
+            for pair in delta[table]:
+                if pair[redo] is not None:
+                    pair[redo].setdefault("height", None)
+                    pair[redo].setdefault("card_width", None)
         # Old edits predate role (v5) and manual display order (v7).
         if table in ("fields", "options"):
             for pair in delta[table]:

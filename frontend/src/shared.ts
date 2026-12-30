@@ -35,6 +35,8 @@ export type Attachment = {
   display: 'card' | 'preview'
   align: 'start' | 'center' | 'end'
   width: number
+  height: number | null
+  card_width: number | null
 }
 export type Item = {
   attachments?: Attachment[]

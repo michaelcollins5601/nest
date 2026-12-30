@@ -24,11 +24,11 @@ GET /search?q= returns one result per visible matching item with id, icon and a 
 
 ## Item attachments
 
-The optional item property `attachments` holds an ordered list of files. Each entry has `id`, `name`, `mime`, `size` in bytes, `display`, `width`, `align` and `text`. The item note precedes the first attachment. Each file position has plain text after it. Searches include this text and filenames. Only JSON exports include the Base64 file data. Older exports without attachments remain valid.
+The optional item property `attachments` holds an ordered list of files. Each entry has `id`, `name`, `mime`, `size` in bytes, `display`, `width`, `align` and `text`. The item note precedes the first attachment. Each file position has plain text after it. Searches include this text and filenames. Optional dimensions are stored separately for compact cards and inline previews. Only JSON exports include the Base64 file data. Older exports without attachments remain valid.
 
 - POST `/items/{id}/attachments` accepts `{"files":[{"name":"example.txt","data":"SGk="}]}` with up to 25 MiB of decoded data in one atomic request.
 - GET `/items/{id}/attachments/{file_id}` serves PNG, JPEG, WebP, GIF and PDF inline. Other types and requests with `?download=true` download the file.
-- PATCH the same path with `text`, `display` (card or preview), `width` (20–100 percent), `align` (start, center, end), or a zero-based `position`. A position change keeps text in reading order and must be separate from a text edit. Send `shift` alone (above or below) to move across adjacent text.
+- PATCH the same path with `text`, `display` (card or preview), `width` (20–100 percent of the available preview area), `height` (160–2000 pixels for PDFs), `card_width` (190–4096 pixels for compact cards), `align` (start, center, end), or a zero-based `position`. A position change keeps text in reading order and must be separate from a text edit. Send `shift` alone (above or below) to move across adjacent text.
 - DELETE the same path with an empty JSON object to remove a file and join adjacent text. All writes require the current If-Match revision and support undo and redo.
 
 ## Milestone 5

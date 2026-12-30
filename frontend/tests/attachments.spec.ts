@@ -281,3 +281,78 @@ for (const lang of ['he', 'en']) {
     },
   )
 }
+
+for (const lang of ['he', 'en']) {
+  test(
+    'PDF corners and file card edges resize independently in ' + lang,
+    async ({ page }) => {
+      await openItem(page, lang)
+      await page.locator('#attach-picker').setInputFiles([
+        {
+          name: 'demo.pdf',
+          mimeType: 'application/pdf',
+          buffer: await page.pdf(),
+        },
+        {
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('text'),
+        },
+      ])
+      const tiles = page.locator('.file-slot')
+      await expect(tiles).toHaveCount(2)
+      const pdf = tiles.first(),
+        card = tiles.last()
+      const edge = lang === 'he' ? 'w' : 'e',
+        sign = lang === 'he' ? -1 : 1
+      const rect = async (el: import('@playwright/test').Locator) =>
+        (await el.boundingBox())!
+      async function drag(
+        tile: typeof card,
+        corner: string,
+        x: number,
+        y: number,
+        cancel = false,
+      ) {
+        const handle = tile.locator('[data-corner="' + corner + '"]')
+        await handle.hover()
+        const box = await rect(handle)
+        await page.mouse.down()
+        await page.mouse.move(
+          box.x + box.width / 2 + x,
+          box.y + box.height / 2 + y,
+          { steps: 10 },
+        )
+        if (cancel) await page.keyboard.press('Escape')
+        await page.mouse.up()
+        await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+        await expect(page.locator('dialog[open],.order-preview')).toHaveCount(0)
+      }
+      const before = await rect(card)
+      await drag(card, edge, sign * 80, 0)
+      expect((await rect(card)).width).toBeCloseTo(before.width + 80, 0)
+      await drag(pdf, 's' + edge, sign * 150, 80)
+      const frame = pdf.locator('iframe')
+      await expect(frame).toBeVisible()
+      const first = await rect(frame)
+      await drag(pdf, 's' + edge, 0, 90)
+      const taller = await rect(frame)
+      expect(taller.height).toBeCloseTo(first.height + 90, 0)
+      expect(taller.width).toBe(first.width)
+      await drag(pdf, 'n' + edge, sign * 98, 0)
+      const wider = await rect(frame)
+      expect(wider.width).toBeGreaterThan(taller.width + 80)
+      expect(wider.height).toBe(taller.height)
+      await drag(pdf, 's' + edge, sign * 55, 50, true)
+      await page.reload()
+      await expect(frame).toBeVisible()
+      expect((await rect(frame)).height).toBe(wider.height)
+      expect((await rect(frame)).width).toBe(wider.width)
+      expect((await rect(card)).width).toBeCloseTo(before.width + 80, 0)
+      await page.locator('nav button:has(.lucide-undo-2)').click()
+      await expect
+        .poll(async () => (await rect(frame)).width)
+        .toBe(taller.width)
+    },
+  )
+}
